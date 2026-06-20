@@ -5,7 +5,8 @@ import { createClient } from '@/lib/supabase/server'
 
 export type CreatePurchaseInput = {
   purchase_date: string
-  supplier_party_id: string
+  supplier_party_id: string | null
+  company_id: string | null
   bill_reference: string | null
   notes: string | null
   payment_type: string
@@ -22,6 +23,7 @@ export async function createPurchase(
   const { data, error } = await supabase.rpc('create_purchase', {
     p_purchase_date:     input.purchase_date,
     p_supplier_party_id: input.supplier_party_id,
+    p_company_id:        input.company_id,
     p_bill_reference:    input.bill_reference,
     p_notes:             input.notes,
     p_payment_type:      input.payment_type,

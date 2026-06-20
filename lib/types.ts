@@ -21,6 +21,7 @@ export type Party = {
   ntn: string | null
   opening_balance: number
   opening_balance_date: string
+  company_id: string | null
   is_active: boolean
   created_at: string
   updated_at: string
@@ -43,7 +44,8 @@ export type PaymentType = 'cash' | 'bank' | 'credit'
 export type Purchase = {
   id: string
   purchase_date: string
-  supplier_party_id: string
+  supplier_party_id: string | null
+  company_id: string | null
   bill_reference: string | null
   total_amount: number
   payment_type: PaymentType
@@ -67,11 +69,13 @@ export type PurchaseItem = {
 
 export type PurchaseWithRelations = Purchase & {
   parties: { name: string } | null
+  companies: { name: string } | null
   bank_accounts: { bank_name: string; account_title: string } | null
 }
 
 export type PurchaseDetail = Purchase & {
   parties: { name: string } | null
+  companies: { name: string } | null
   bank_accounts: { bank_name: string; account_title: string } | null
   purchase_items: (PurchaseItem & { products: { name: string; unit: string } | null })[]
 }

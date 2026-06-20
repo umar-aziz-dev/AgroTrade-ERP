@@ -16,6 +16,7 @@ export default async function PurchaseDetailPage({
     .select(`
       *,
       parties ( name ),
+      companies ( name ),
       bank_accounts ( bank_name, account_title ),
       purchase_items (
         *,

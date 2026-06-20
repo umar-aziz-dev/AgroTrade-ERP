@@ -9,9 +9,14 @@ import {
   deactivateParty,
   reactivateParty,
 } from '@/app/actions/parties'
-import type { Party, PartyType } from '@/lib/types'
+import type { Company, Party, PartyType } from '@/lib/types'
 
-type Props = { parties: Party[] }
+type PartyWithCompany = Party & { companies: { name: string } | null }
+
+type Props = {
+  parties: PartyWithCompany[]
+  companies: Company[]
+}
 
 const TYPE_LABELS: Record<PartyType, string> = {
   supplier: 'Supplier',
@@ -25,16 +30,17 @@ function balanceLabel(balance: number) {
   return { text: '0', sub: 'Settled', cls: 'text-gray-500' }
 }
 
-export default function PartiesClient({ parties }: Props) {
+export default function PartiesClient({ parties, companies }: Props) {
   const [panelOpen, setPanelOpen] = useState(false)
-  const [editing, setEditing] = useState<Party | null>(null)
+  const [editing, setEditing] = useState<PartyWithCompany | null>(null)
+  const [partyType, setPartyType] = useState<PartyType>('supplier')
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
 
-  function openAdd() { setEditing(null); setFormError(null); setPanelOpen(true) }
-  function openEdit(p: Party) { setEditing(p); setFormError(null); setPanelOpen(true) }
+  function openAdd() { setEditing(null); setPartyType('supplier'); setFormError(null); setPanelOpen(true) }
+  function openEdit(p: PartyWithCompany) { setEditing(p); setPartyType(p.type); setFormError(null); setPanelOpen(true) }
   function closePanel() { setPanelOpen(false); setEditing(null); setFormError(null) }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -96,6 +102,7 @@ export default function PartiesClient({ parties }: Props) {
             <tr>
               <th className="px-4 py-3 text-left font-medium text-gray-600">Name</th>
               <th className="px-4 py-3 text-left font-medium text-gray-600">Type</th>
+              <th className="px-4 py-3 text-left font-medium text-gray-600">Company</th>
               <th className="px-4 py-3 text-left font-medium text-gray-600">Phone</th>
               <th className="px-4 py-3 text-left font-medium text-gray-600">Opening Balance</th>
               <th className="px-4 py-3 text-left font-medium text-gray-600">Status</th>
@@ -104,7 +111,7 @@ export default function PartiesClient({ parties }: Props) {
           </thead>
           <tbody className="divide-y divide-gray-100">
             {parties.length === 0 && (
-              <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-400">No parties yet.</td></tr>
+              <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-400">No parties yet.</td></tr>
             )}
             {parties.map((p) => {
               const bal = balanceLabel(Number(p.opening_balance))
@@ -112,6 +119,9 @@ export default function PartiesClient({ parties }: Props) {
                 <tr key={p.id} className={p.is_active ? '' : 'bg-gray-50'}>
                   <td className="px-4 py-3 font-medium text-gray-900">{p.name}</td>
                   <td className="px-4 py-3 text-gray-600">{TYPE_LABELS[p.type]}</td>
+                  <td className="px-4 py-3 text-gray-500 text-sm">
+                    {(p.type === 'supplier' || p.type === 'both') ? (p.companies?.name ?? '—') : ''}
+                  </td>
                   <td className="px-4 py-3 text-gray-600">{p.phone ?? '—'}</td>
                   <td className="px-4 py-3">
                     <span className={`font-medium ${bal.cls}`}>{bal.text}</span>
@@ -145,7 +155,8 @@ export default function PartiesClient({ parties }: Props) {
             <label className="block text-sm font-medium text-gray-700 mb-1">Type *</label>
             <select
               name="type"
-              defaultValue={editing?.type ?? 'supplier'}
+              value={partyType}
+              onChange={(e) => setPartyType(e.target.value as PartyType)}
               className="w-full rounded border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900"
             >
               <option value="supplier">Supplier</option>
@@ -153,6 +164,22 @@ export default function PartiesClient({ parties }: Props) {
               <option value="both">Both</option>
             </select>
           </div>
+
+          {(partyType === 'supplier' || partyType === 'both') && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Company (optional)</label>
+              <select
+                name="company_id"
+                defaultValue={editing?.company_id ?? ''}
+                className="w-full rounded border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900"
+              >
+                <option value="">— None —</option>
+                {companies.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <Field label="Phone" name="phone" defaultValue={editing?.phone ?? ''} />
           <Field label="Address" name="address" defaultValue={editing?.address ?? ''} />

@@ -3,10 +3,11 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { createPurchase } from '@/app/actions/purchases'
-import type { BankAccount, Party, Product } from '@/lib/types'
+import type { BankAccount, Company, Party, Product } from '@/lib/types'
 
 type Props = {
   suppliers: Party[]
+  companies: Company[]
   products: Product[]
   bankAccounts: BankAccount[]
 }
@@ -24,10 +25,11 @@ function newLine(): LineItem {
 
 const INPUT = 'w-full rounded border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900'
 
-export default function NewPurchaseClient({ suppliers, products, bankAccounts }: Props) {
+export default function NewPurchaseClient({ suppliers, companies, products, bankAccounts }: Props) {
   const router = useRouter()
   const [items, setItems] = useState<LineItem[]>([newLine()])
   const [paymentType, setPaymentType] = useState<'cash' | 'bank' | 'credit'>('credit')
+  const [sourceType, setSourceType] = useState<'supplier' | 'company'>('supplier')
   const [formError, setFormError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
 
@@ -67,16 +69,18 @@ export default function NewPurchaseClient({ suppliers, products, bankAccounts }:
     e.preventDefault()
     const fd = new FormData(e.currentTarget)
 
-    const purchase_date      = fd.get('purchase_date') as string
-    const supplier_party_id  = fd.get('supplier_party_id') as string
-    const bill_reference     = (fd.get('bill_reference') as string).trim() || null
-    const notes              = (fd.get('notes') as string).trim() || null
-    const amount_paid_raw    = fd.get('amount_paid') as string
-    const bank_account_id    = paymentType === 'bank' ? (fd.get('bank_account_id') as string) : null
+    const purchase_date     = fd.get('purchase_date') as string
+    const supplier_party_id = sourceType === 'supplier' ? (fd.get('supplier_party_id') as string) : null
+    const company_id        = sourceType === 'company'  ? (fd.get('company_id') as string) : null
+    const bill_reference    = (fd.get('bill_reference') as string).trim() || null
+    const notes             = (fd.get('notes') as string).trim() || null
+    const amount_paid_raw   = fd.get('amount_paid') as string
+    const bank_account_id   = paymentType === 'bank' ? (fd.get('bank_account_id') as string) : null
 
     // Frontend validation
-    if (!purchase_date)     { setFormError('Purchase date is required.'); return }
-    if (!supplier_party_id) { setFormError('Please select a supplier.'); return }
+    if (!purchase_date) { setFormError('Purchase date is required.'); return }
+    if (sourceType === 'supplier' && !supplier_party_id) { setFormError('Please select a supplier.'); return }
+    if (sourceType === 'company'  && !company_id)        { setFormError('Please select a company.'); return }
     if (items.length === 0) { setFormError('Add at least one product line.'); return }
 
     for (const item of items) {
@@ -98,6 +102,7 @@ export default function NewPurchaseClient({ suppliers, products, bankAccounts }:
       const result = await createPurchase({
         purchase_date,
         supplier_party_id,
+        company_id,
         bill_reference,
         notes,
         payment_type: paymentType,
@@ -141,15 +146,48 @@ export default function NewPurchaseClient({ suppliers, products, bankAccounts }:
           </div>
         </div>
 
+        {/* Source type toggle */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Supplier *</label>
-          <select name="supplier_party_id" defaultValue="" className={INPUT}>
-            <option value="" disabled>Select supplier…</option>
-            {suppliers.map((s) => (
-              <option key={s.id} value={s.id}>{s.name}</option>
-            ))}
-          </select>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Purchase From *</label>
+          <div className="flex rounded border border-gray-300 overflow-hidden text-sm font-medium">
+            <button
+              type="button"
+              onClick={() => setSourceType('supplier')}
+              className={`flex-1 py-2 transition-colors ${sourceType === 'supplier' ? 'bg-gray-900 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`}
+            >
+              Supplier (Party)
+            </button>
+            <button
+              type="button"
+              onClick={() => setSourceType('company')}
+              className={`flex-1 py-2 border-l border-gray-300 transition-colors ${sourceType === 'company' ? 'bg-gray-900 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`}
+            >
+              Company
+            </button>
+          </div>
         </div>
+
+        {sourceType === 'supplier' ? (
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Supplier *</label>
+            <select name="supplier_party_id" defaultValue="" className={INPUT}>
+              <option value="" disabled>Select supplier…</option>
+              {suppliers.map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Company *</label>
+            <select name="company_id" defaultValue="" className={INPUT}>
+              <option value="" disabled>Select company…</option>
+              {companies.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>

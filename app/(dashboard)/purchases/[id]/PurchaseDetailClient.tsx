@@ -70,7 +70,10 @@ export default function PurchaseDetailClient({ purchase: p }: Props) {
         <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-4">Purchase Details</h2>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
           <Row label="Date"     value={p.purchase_date} />
-          <Row label="Supplier" value={p.parties?.name ?? '—'} />
+          <Row
+            label={p.supplier_party_id ? 'Supplier' : 'Company'}
+            value={p.parties?.name ?? p.companies?.name ?? '—'}
+          />
           <Row label="Bill Ref" value={p.bill_reference ?? '—'} />
           <Row label="Payment"  value={PAY_LABEL[p.payment_type]} />
           {p.bank_accounts && (

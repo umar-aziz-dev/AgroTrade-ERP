@@ -86,7 +86,7 @@ export default function PurchasesClient({ purchases, from, to }: Props) {
           <thead className="bg-gray-50">
             <tr>
               <th className="px-4 py-3 text-left font-medium text-gray-600">Date</th>
-              <th className="px-4 py-3 text-left font-medium text-gray-600">Supplier</th>
+              <th className="px-4 py-3 text-left font-medium text-gray-600">Source</th>
               <th className="px-4 py-3 text-left font-medium text-gray-600">Bill Ref</th>
               <th className="px-4 py-3 text-right font-medium text-gray-600">Total</th>
               <th className="px-4 py-3 text-right font-medium text-gray-600">Paid</th>
@@ -112,7 +112,7 @@ export default function PurchasesClient({ purchases, from, to }: Props) {
                   className={`cursor-pointer hover:bg-gray-50 transition-colors ${p.is_voided ? 'opacity-50' : ''}`}
                 >
                   <td className="px-4 py-3 text-gray-700">{p.purchase_date}</td>
-                  <td className="px-4 py-3 font-medium text-gray-900">{p.parties?.name ?? '—'}</td>
+                  <td className="px-4 py-3 font-medium text-gray-900">{p.parties?.name ?? p.companies?.name ?? '—'}</td>
                   <td className="px-4 py-3 text-gray-500">{p.bill_reference ?? '—'}</td>
                   <td className="px-4 py-3 text-right text-gray-700">{Number(p.total_amount).toLocaleString()}</td>
                   <td className="px-4 py-3 text-right text-gray-700">{Number(p.amount_paid).toLocaleString()}</td>

@@ -12,7 +12,7 @@ export default async function PurchasesPage({
 
   let query = supabase
     .from('purchases')
-    .select('*, parties(name), bank_accounts(bank_name, account_title)')
+    .select('*, parties(name), companies(name), bank_accounts(bank_name, account_title)')
     .order('purchase_date', { ascending: false })
     .order('created_at', { ascending: false })
 

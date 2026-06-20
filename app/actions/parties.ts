@@ -15,6 +15,7 @@ export async function createParty(
   if (!['supplier', 'customer', 'both'].includes(type)) return { error: 'Type is required.' }
 
   const supabase = await createClient()
+  const company_id = (formData.get('company_id') as string) || null
   const { error } = await supabase.from('parties').insert({
     name,
     type,
@@ -23,6 +24,7 @@ export async function createParty(
     ntn: (formData.get('ntn') as string).trim() || null,
     opening_balance: parseFloat(formData.get('opening_balance') as string) || 0,
     opening_balance_date: (formData.get('opening_balance_date') as string) || new Date().toISOString().slice(0, 10),
+    company_id: (type === 'supplier' || type === 'both') ? company_id : null,
   })
 
   if (error) return { error: error.message }
@@ -40,6 +42,7 @@ export async function updateParty(
   if (!['supplier', 'customer', 'both'].includes(type)) return { error: 'Type is required.' }
 
   const supabase = await createClient()
+  const company_id = (formData.get('company_id') as string) || null
   const { error } = await supabase
     .from('parties')
     .update({
@@ -50,6 +53,7 @@ export async function updateParty(
       ntn: (formData.get('ntn') as string).trim() || null,
       opening_balance: parseFloat(formData.get('opening_balance') as string) || 0,
       opening_balance_date: formData.get('opening_balance_date') as string,
+      company_id: (type === 'supplier' || type === 'both') ? company_id : null,
       updated_at: new Date().toISOString(),
     })
     .eq('id', id)
