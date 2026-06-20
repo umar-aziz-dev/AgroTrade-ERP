@@ -1,3 +1,15 @@
-export default function PartiesPage() {
-  return <h1 className="text-2xl font-semibold text-gray-900">Parties</h1>
+import { createClient } from '@/lib/supabase/server'
+import PartiesClient from './PartiesClient'
+import type { Party } from '@/lib/types'
+
+export default async function PartiesPage() {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('parties')
+    .select('*')
+    .order('name')
+
+  if (error) throw error
+
+  return <PartiesClient parties={(data as Party[]) ?? []} />
 }

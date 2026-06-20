@@ -1,3 +1,15 @@
-export default function CompaniesPage() {
-  return <h1 className="text-2xl font-semibold text-gray-900">Companies</h1>
+import { createClient } from '@/lib/supabase/server'
+import CompaniesClient from './CompaniesClient'
+import type { Company } from '@/lib/types'
+
+export default async function CompaniesPage() {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('companies')
+    .select('*')
+    .order('name')
+
+  if (error) throw error
+
+  return <CompaniesClient companies={(data as Company[]) ?? []} />
 }

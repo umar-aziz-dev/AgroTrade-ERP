@@ -127,7 +127,8 @@ This is the shared technical reference. Update it as decisions are made — don'
 
 ## Open Decisions (resolve these in the relevant story, not upfront)
 
-- [ ] Should `current_stock` and `running_balance` be maintained by Postgres triggers, or computed in the app layer on write? (Decide in Story 01 / Story 05 — trade-off is correctness-by-default vs. simplicity to debug.)
+- [x] `current_stock`: **Decision: app-layer update.** Every Server Action that writes a purchase, sale, return, or adjustment also updates `products.current_stock` directly in the same operation. No Postgres trigger. Reason: single-user MVP, one write path, easier to trace in TypeScript. If drift becomes a concern, add a trigger or a periodic reconciliation query. (Decided in Story 01.)
+- [ ] `running_balance`: computed in the app layer on write, or via DB view? (Decide in Story 05.)
 - [ ] Invoice numbering: a dedicated `counters` table vs. `MAX(invoice_number) + 1` query? (Decide in Story 03 — the latter has race condition risk even with one user, if ever multi-tab.)
 - [x] RLS policies: **Decision: Skip RLS for now.** All tables will have RLS disabled during the single-admin MVP phase. The app layer enforces auth via Supabase Auth + the proxy route guard — only authenticated sessions can reach any data. RLS must be enabled before adding any second user or exposing the app beyond a private network. Track this as a prerequisite for the first multi-user story.
 
