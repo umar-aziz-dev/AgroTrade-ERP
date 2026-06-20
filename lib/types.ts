@@ -28,6 +28,90 @@ export type Party = {
 
 export type SourceType = 'company' | 'dealer'
 
+export type BankAccount = {
+  id: string
+  bank_name: string
+  account_title: string
+  opening_balance: number
+  current_balance: number
+  is_active: boolean
+  created_at: string
+}
+
+export type PaymentType = 'cash' | 'bank' | 'credit'
+
+export type Purchase = {
+  id: string
+  purchase_date: string
+  supplier_party_id: string
+  bill_reference: string | null
+  total_amount: number
+  payment_type: PaymentType
+  amount_paid: number
+  bank_account_id: string | null
+  notes: string | null
+  is_voided: boolean
+  void_reason: string | null
+  created_at: string
+}
+
+export type PurchaseItem = {
+  id: string
+  purchase_id: string
+  product_id: string
+  quantity: number
+  unit_price: number
+  line_total: number
+  created_at: string
+}
+
+export type PurchaseWithRelations = Purchase & {
+  parties: { name: string } | null
+  bank_accounts: { bank_name: string; account_title: string } | null
+}
+
+export type PurchaseDetail = Purchase & {
+  parties: { name: string } | null
+  bank_accounts: { bank_name: string; account_title: string } | null
+  purchase_items: (PurchaseItem & { products: { name: string; unit: string } | null })[]
+}
+
+export type Sale = {
+  id: string
+  sale_date: string
+  invoice_number: string
+  customer_party_id: string
+  total_amount: number
+  payment_type: PaymentType
+  amount_received: number
+  bank_account_id: string | null
+  notes: string | null
+  is_voided: boolean
+  void_reason: string | null
+  created_at: string
+}
+
+export type SaleItem = {
+  id: string
+  sale_id: string
+  product_id: string
+  quantity: number
+  unit_price: number
+  line_total: number
+  created_at: string
+}
+
+export type SaleWithRelations = Sale & {
+  parties: { name: string } | null
+  bank_accounts: { bank_name: string; account_title: string } | null
+}
+
+export type SaleDetail = Sale & {
+  parties: { name: string } | null
+  bank_accounts: { bank_name: string; account_title: string } | null
+  sale_items: (SaleItem & { products: { name: string; unit: string } | null })[]
+}
+
 export type Product = {
   id: string
   name: string

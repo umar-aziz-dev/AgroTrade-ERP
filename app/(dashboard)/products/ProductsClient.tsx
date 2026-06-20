@@ -63,7 +63,7 @@ export default function ProductsClient({ products, companies, dealers }: Props) 
       setFormError('Sale price must be 0 or greater.'); return
     }
     if (sourceType === 'company' && !company_id) { setFormError('Please select a company.'); return }
-    if (sourceType === 'dealer' && !dealer_party_id) { setFormError('Please select a dealer.'); return }
+    if (sourceType === 'dealer' && !dealer_party_id) { setFormError('Please select a supplier.'); return }
 
     if (!editing) {
       const openingStock = fd.get('opening_stock') as string
@@ -133,7 +133,7 @@ export default function ProductsClient({ products, companies, dealers }: Props) 
               <tr key={p.id} className={p.is_active ? '' : 'bg-gray-50'}>
                 <td className="px-4 py-3 font-medium text-gray-900">{p.name}</td>
                 <td className="px-4 py-3 text-gray-600">
-                  <span className="text-xs text-gray-400 mr-1">{p.source_type === 'company' ? 'Co.' : 'Dealer'}</span>
+                  <span className="text-xs text-gray-400 mr-1">{p.source_type === 'company' ? 'Co.' : 'Sup.'}</span>
                   {p.source_type === 'company' ? p.company_name : p.dealer_name}
                 </td>
                 <td className="px-4 py-3 text-gray-600">{p.unit}</td>
@@ -188,7 +188,7 @@ export default function ProductsClient({ products, companies, dealers }: Props) 
                 onClick={() => setSourceType('dealer')}
                 className={`flex-1 py-2 border-l border-gray-300 transition-colors ${sourceType === 'dealer' ? 'bg-gray-900 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`}
               >
-                From a Dealer
+                From a Supplier
               </button>
             </div>
           </div>
@@ -210,13 +210,13 @@ export default function ProductsClient({ products, companies, dealers }: Props) 
             </div>
           ) : (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Dealer *</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Supplier *</label>
               <select
                 name="dealer_party_id"
                 defaultValue={editing?.dealer_party_id ?? ''}
                 className="w-full rounded border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900"
               >
-                <option value="">Select a dealer…</option>
+                <option value="">Select a supplier…</option>
                 {dealers.filter((d) => d.is_active).map((d) => (
                   <option key={d.id} value={d.id}>{d.name}</option>
                 ))}
