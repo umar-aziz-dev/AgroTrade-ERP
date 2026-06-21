@@ -36,12 +36,20 @@ export default function PurchasesClient({ purchases, from, to }: Props) {
     <>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-semibold text-gray-900">Purchases</h1>
-        <Link
-          href="/purchases/new"
-          className="rounded bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700"
-        >
-          + New Purchase
-        </Link>
+        <div className="flex gap-3">
+          <Link
+            href="/purchases/returns/new"
+            className="rounded border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 bg-white"
+          >
+            + Purchase Return
+          </Link>
+          <Link
+            href="/purchases/new"
+            className="rounded bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700"
+          >
+            + New Purchase
+          </Link>
+        </div>
       </div>
 
       {/* Date filter */}

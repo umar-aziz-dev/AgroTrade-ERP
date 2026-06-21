@@ -44,12 +44,20 @@ export default function SaleDetailClient({ sale: s }: Props) {
           <h1 className="text-2xl font-semibold text-gray-900 font-mono">{s.invoice_number}</h1>
         </div>
         {!s.is_voided && (
-          <button
-            onClick={() => setVoidOpen(true)}
-            className="rounded border border-red-300 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
-          >
-            Void Sale
-          </button>
+          <div className="flex gap-3">
+            <button
+              onClick={() => router.push(`/sales/returns/new?sale_id=${s.id}`)}
+              className="rounded border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 bg-white"
+            >
+              Create Return
+            </button>
+            <button
+              onClick={() => setVoidOpen(true)}
+              className="rounded border border-red-300 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+            >
+              Void Sale
+            </button>
+          </div>
         )}
         {s.is_voided && (
           <span className="rounded-full bg-red-100 px-3 py-1 text-sm font-medium text-red-600">VOIDED</span>

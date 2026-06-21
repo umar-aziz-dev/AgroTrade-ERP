@@ -110,3 +110,28 @@ export async function reactivateProduct(id: string): Promise<{ error?: string }>
   revalidatePath('/products')
   return {}
 }
+
+export type CreateStockAdjustmentInput = {
+  adjustment_date: string
+  product_id: string
+  quantity_change: number
+  reason: string
+}
+
+export async function createStockAdjustment(
+  input: CreateStockAdjustmentInput
+): Promise<{ id?: string; error?: string }> {
+  const supabase = await createClient()
+
+  const { data, error } = await supabase.rpc('create_stock_adjustment', {
+    p_adjustment_date: input.adjustment_date,
+    p_product_id:      input.product_id,
+    p_quantity_change: input.quantity_change,
+    p_reason:          input.reason,
+  })
+
+  if (error) return { error: error.message }
+  revalidatePath('/products')
+  return { id: data as string }
+}
+

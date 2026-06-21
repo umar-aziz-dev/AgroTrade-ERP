@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import Link from 'next/link'
 import SlideOver from '@/components/SlideOver'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import {
@@ -145,7 +146,15 @@ export default function ProductsClient({ products, companies, dealers }: Props) 
                     ? <span className="inline-block rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700">Active</span>
                     : <span className="inline-block rounded-full bg-gray-200 px-2 py-0.5 text-xs font-medium text-gray-500">Inactive</span>}
                 </td>
-                <td className="px-4 py-3 text-right space-x-2">
+                <td className="px-4 py-3 text-right space-x-3">
+                  {p.is_active && (
+                    <Link
+                      href={`/products/${p.id}/adjust`}
+                      className="text-sm text-amber-600 hover:underline"
+                    >
+                      Adjust Stock
+                    </Link>
+                  )}
                   <button onClick={() => openEdit(p)} className="text-sm text-blue-600 hover:underline">Edit</button>
                   {p.is_active
                     ? <button onClick={() => setConfirmId(p.id)} className="text-sm text-red-500 hover:underline">Deactivate</button>

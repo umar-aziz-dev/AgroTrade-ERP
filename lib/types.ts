@@ -130,3 +130,53 @@ export type Product = {
   created_at: string
   updated_at: string
 }
+
+export type PurchaseReturn = {
+  id: string
+  return_date: string
+  supplier_party_id: string | null
+  company_id: string | null
+  original_purchase_id: string | null
+  reason: string
+  total_amount: number
+  created_at: string
+}
+
+export type PurchaseReturnItem = {
+  id: string
+  purchase_return_id: string
+  product_id: string
+  quantity: number
+  unit_price: number
+  line_total: number
+  created_at: string
+}
+
+export type SaleReturn = {
+  id: string
+  return_date: string
+  customer_party_id: string
+  original_sale_id: string | null
+  reason: string
+  total_amount: number
+  created_at: string
+}
+
+export type SaleReturnItem = {
+  id: string
+  sale_return_id: string
+  product_id: string
+  quantity: number
+  unit_price: number
+  line_total: number
+  created_at: string
+}
+
+export type StockAdjustment = {
+  id: string
+  adjustment_date: string
+  product_id: string
+  quantity_change: number
+  reason: string
+  created_at: string
+}

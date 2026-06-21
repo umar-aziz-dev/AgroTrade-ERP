@@ -46,12 +46,20 @@ export default function PurchaseDetailClient({ purchase: p }: Props) {
           </h1>
         </div>
         {!p.is_voided && (
-          <button
-            onClick={() => setVoidOpen(true)}
-            className="rounded border border-red-300 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
-          >
-            Void Purchase
-          </button>
+          <div className="flex gap-3">
+            <button
+              onClick={() => router.push(`/purchases/returns/new?purchase_id=${p.id}`)}
+              className="rounded border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 bg-white"
+            >
+              Create Return
+            </button>
+            <button
+              onClick={() => setVoidOpen(true)}
+              className="rounded border border-red-300 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+            >
+              Void Purchase
+            </button>
+          </div>
         )}
         {p.is_voided && (
           <span className="rounded-full bg-red-100 px-3 py-1 text-sm font-medium text-red-600">VOIDED</span>
