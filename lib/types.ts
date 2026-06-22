@@ -180,3 +180,17 @@ export type StockAdjustment = {
   reason: string
   created_at: string
 }
+
+export type LedgerRowType = 'opening' | 'entry'
+
+export type LedgerRow = {
+  row_type: LedgerRowType
+  entry_date: string
+  description: string
+  debit: number
+  credit: number
+  running_balance: number
+  reference_type: string
+  reference_id: string | null
+  created_at: string
+}

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import Link from 'next/link'
 import SlideOver from '@/components/SlideOver'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import {
@@ -11,9 +12,15 @@ import {
 } from '@/app/actions/companies'
 import type { Company } from '@/lib/types'
 
-type Props = { companies: Company[] }
+type Props = { companies: Company[]; balances: Record<string, number> }
 
-export default function CompaniesClient({ companies }: Props) {
+function balanceLabel(balance: number) {
+  if (balance > 0) return { text: `Rs. ${balance.toLocaleString()}`, sub: 'Dr', cls: 'text-green-700' }
+  if (balance < 0) return { text: `Rs. ${Math.abs(balance).toLocaleString()}`, sub: 'Cr', cls: 'text-red-600' }
+  return { text: '—', sub: '', cls: 'text-gray-400' }
+}
+
+export default function CompaniesClient({ companies, balances }: Props) {
   const [panelOpen, setPanelOpen] = useState(false)
   const [editing, setEditing] = useState<Company | null>(null)
   const [confirmId, setConfirmId] = useState<string | null>(null)
@@ -81,6 +88,7 @@ export default function CompaniesClient({ companies }: Props) {
               <th className="px-4 py-3 text-left font-medium text-gray-600">Name</th>
               <th className="px-4 py-3 text-left font-medium text-gray-600">Contact</th>
               <th className="px-4 py-3 text-left font-medium text-gray-600">Phone</th>
+              <th className="px-4 py-3 text-left font-medium text-gray-600">Balance</th>
               <th className="px-4 py-3 text-left font-medium text-gray-600">Status</th>
               <th className="px-4 py-3" />
             </tr>
@@ -88,27 +96,35 @@ export default function CompaniesClient({ companies }: Props) {
           <tbody className="divide-y divide-gray-100">
             {companies.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-gray-400">No companies yet.</td>
+                <td colSpan={6} className="px-4 py-8 text-center text-gray-400">No companies yet.</td>
               </tr>
             )}
-            {companies.map((c) => (
-              <tr key={c.id} className={c.is_active ? '' : 'bg-gray-50'}>
-                <td className="px-4 py-3 font-medium text-gray-900">{c.name}</td>
-                <td className="px-4 py-3 text-gray-600">{c.contact_person ?? '—'}</td>
-                <td className="px-4 py-3 text-gray-600">{c.phone ?? '—'}</td>
-                <td className="px-4 py-3">
-                  {c.is_active
-                    ? <span className="inline-block rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700">Active</span>
-                    : <span className="inline-block rounded-full bg-gray-200 px-2 py-0.5 text-xs font-medium text-gray-500">Inactive</span>}
-                </td>
-                <td className="px-4 py-3 text-right space-x-2">
-                  <button onClick={() => openEdit(c)} className="text-sm text-blue-600 hover:underline">Edit</button>
-                  {c.is_active
-                    ? <button onClick={() => setConfirmId(c.id)} className="text-sm text-red-500 hover:underline">Deactivate</button>
-                    : <button onClick={() => handleReactivate(c.id)} className="text-sm text-gray-500 hover:underline">Reactivate</button>}
-                </td>
-              </tr>
-            ))}
+            {companies.map((c) => {
+              const bal = balanceLabel(balances[c.id] ?? 0)
+              return (
+                <tr key={c.id} className={c.is_active ? '' : 'bg-gray-50'}>
+                  <td className="px-4 py-3 font-medium text-gray-900">{c.name}</td>
+                  <td className="px-4 py-3 text-gray-600">{c.contact_person ?? '—'}</td>
+                  <td className="px-4 py-3 text-gray-600">{c.phone ?? '—'}</td>
+                  <td className="px-4 py-3">
+                    <span className={`font-medium ${bal.cls}`}>{bal.text}</span>
+                    {bal.sub && <span className="ml-1 text-xs text-gray-400">{bal.sub}</span>}
+                  </td>
+                  <td className="px-4 py-3">
+                    {c.is_active
+                      ? <span className="inline-block rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700">Active</span>
+                      : <span className="inline-block rounded-full bg-gray-200 px-2 py-0.5 text-xs font-medium text-gray-500">Inactive</span>}
+                  </td>
+                  <td className="px-4 py-3 text-right space-x-2">
+                    <Link href={`/companies/${c.id}/ledger`} className="text-sm text-gray-600 hover:underline">Ledger</Link>
+                    <button onClick={() => openEdit(c)} className="text-sm text-blue-600 hover:underline">Edit</button>
+                    {c.is_active
+                      ? <button onClick={() => setConfirmId(c.id)} className="text-sm text-red-500 hover:underline">Deactivate</button>
+                      : <button onClick={() => handleReactivate(c.id)} className="text-sm text-gray-500 hover:underline">Reactivate</button>}
+                  </td>
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       </div>

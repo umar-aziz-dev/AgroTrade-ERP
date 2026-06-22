@@ -4,12 +4,24 @@ import type { Company } from '@/lib/types'
 
 export default async function CompaniesPage() {
   const supabase = await createClient()
-  const { data, error } = await supabase
-    .from('companies')
-    .select('*')
-    .order('name')
 
-  if (error) throw error
+  const [companiesRes, balancesRes] = await Promise.all([
+    supabase.from('companies').select('*').order('name'),
+    supabase.from('company_current_balances').select('company_id, current_balance'),
+  ])
 
-  return <CompaniesClient companies={(data as Company[]) ?? []} />
+  if (companiesRes.error) throw companiesRes.error
+  if (balancesRes.error)  throw balancesRes.error
+
+  const balanceMap: Record<string, number> = {}
+  for (const b of balancesRes.data ?? []) {
+    balanceMap[b.company_id] = Number(b.current_balance)
+  }
+
+  return (
+    <CompaniesClient
+      companies={(companiesRes.data as Company[]) ?? []}
+      balances={balanceMap}
+    />
+  )
 }

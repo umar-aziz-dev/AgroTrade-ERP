@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import Link from 'next/link'
 import SlideOver from '@/components/SlideOver'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import {
@@ -16,6 +17,7 @@ type PartyWithCompany = Party & { companies: { name: string } | null }
 type Props = {
   parties: PartyWithCompany[]
   companies: Company[]
+  balances: Record<string, number>
 }
 
 const TYPE_LABELS: Record<PartyType, string> = {
@@ -30,7 +32,7 @@ function balanceLabel(balance: number) {
   return { text: '0', sub: 'Settled', cls: 'text-gray-500' }
 }
 
-export default function PartiesClient({ parties, companies }: Props) {
+export default function PartiesClient({ parties, companies, balances }: Props) {
   const [panelOpen, setPanelOpen] = useState(false)
   const [editing, setEditing] = useState<PartyWithCompany | null>(null)
   const [partyType, setPartyType] = useState<PartyType>('supplier')
@@ -104,7 +106,7 @@ export default function PartiesClient({ parties, companies }: Props) {
               <th className="px-4 py-3 text-left font-medium text-gray-600">Type</th>
               <th className="px-4 py-3 text-left font-medium text-gray-600">Company</th>
               <th className="px-4 py-3 text-left font-medium text-gray-600">Phone</th>
-              <th className="px-4 py-3 text-left font-medium text-gray-600">Opening Balance</th>
+              <th className="px-4 py-3 text-left font-medium text-gray-600">Current Balance</th>
               <th className="px-4 py-3 text-left font-medium text-gray-600">Status</th>
               <th className="px-4 py-3" />
             </tr>
@@ -114,7 +116,7 @@ export default function PartiesClient({ parties, companies }: Props) {
               <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-400">No parties yet.</td></tr>
             )}
             {parties.map((p) => {
-              const bal = balanceLabel(Number(p.opening_balance))
+              const bal = balanceLabel(balances[p.id] ?? Number(p.opening_balance))
               return (
                 <tr key={p.id} className={p.is_active ? '' : 'bg-gray-50'}>
                   <td className="px-4 py-3 font-medium text-gray-900">{p.name}</td>
@@ -133,6 +135,7 @@ export default function PartiesClient({ parties, companies }: Props) {
                       : <span className="inline-block rounded-full bg-gray-200 px-2 py-0.5 text-xs font-medium text-gray-500">Inactive</span>}
                   </td>
                   <td className="px-4 py-3 text-right space-x-2">
+                    <Link href={`/parties/${p.id}/ledger`} className="text-sm text-gray-600 hover:underline">Ledger</Link>
                     <button onClick={() => openEdit(p)} className="text-sm text-blue-600 hover:underline">Edit</button>
                     {p.is_active
                       ? <button onClick={() => setConfirmId(p.id)} className="text-sm text-red-500 hover:underline">Deactivate</button>
