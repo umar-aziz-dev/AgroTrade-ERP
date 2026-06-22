@@ -59,9 +59,15 @@ export default function LedgerClient({ party, rows }: Props) {
   return (
     <div>
       {/* Back link */}
-      <div className="mb-4">
+      <div className="mb-4 flex items-center justify-between">
         <Link href="/parties" className="text-sm text-gray-500 hover:text-gray-700">
           ← Parties
+        </Link>
+        <Link
+          href={`/payments/new?party_id=${party.id}`}
+          className="rounded bg-gray-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-700"
+        >
+          Record Payment
         </Link>
       </div>
 

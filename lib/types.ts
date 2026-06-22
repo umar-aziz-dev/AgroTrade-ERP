@@ -39,6 +39,21 @@ export type BankAccount = {
   created_at: string
 }
 
+export type PaymentDirection = 'in' | 'out'
+export type PaymentMethod = 'cash' | 'bank'
+
+export type Payment = {
+  id: string
+  party_id: string
+  payment_date: string
+  amount: number
+  direction: PaymentDirection
+  method: PaymentMethod
+  bank_account_id: string | null
+  notes: string | null
+  created_at: string
+}
+
 export type PaymentType = 'cash' | 'bank' | 'credit'
 
 export type Purchase = {

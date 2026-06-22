@@ -11,6 +11,9 @@ const NAV_ITEMS = [
   { href: '/products', label: 'Products' },
   { href: '/companies', label: 'Companies' },
   { href: '/ledger', label: 'Ledger' },
+  { href: '/payments/new', label: 'Record Payment' },
+  { href: '/cash-bank', label: 'Cash & Bank' },
+  { href: '/bank-accounts', label: 'Bank Accounts' },
   { href: '/reports', label: 'Reports' },
 ]
 
