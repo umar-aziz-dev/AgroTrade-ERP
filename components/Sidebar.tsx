@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import { logout } from '@/app/actions/auth'
 
 const NAV_ITEMS = [
+  { href: '/dashboard', label: 'Dashboard' },
   { href: '/purchases', label: 'Purchases' },
   { href: '/sales', label: 'Sales' },
   { href: '/parties', label: 'Parties' },
@@ -14,6 +15,11 @@ const NAV_ITEMS = [
   { href: '/payments/new', label: 'Record Payment' },
   { href: '/cash-bank', label: 'Cash & Bank' },
   { href: '/bank-accounts', label: 'Bank Accounts' },
+  { href: '/analytics/companies', label: 'Analytics: Companies' },
+  { href: '/analytics/suppliers', label: 'Analytics: Suppliers' },
+  { href: '/analytics/customers', label: 'Analytics: Customers' },
+  { href: '/analytics/products', label: 'Analytics: Products' },
+  { href: '/analytics/payments', label: 'Analytics: Payments' },
   { href: '/reports', label: 'Reports' },
 ]
 

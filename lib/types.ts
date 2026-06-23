@@ -141,6 +141,7 @@ export type Product = {
   default_purchase_price: number
   default_sale_price: number
   current_stock: number
+  minimum_stock_level: number | null
   is_active: boolean
   created_at: string
   updated_at: string
