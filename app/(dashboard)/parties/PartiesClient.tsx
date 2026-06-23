@@ -41,6 +41,11 @@ export default function PartiesClient({ parties, companies, balances }: Props) {
   const [actionError, setActionError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
 
+  // Search & filter state
+  const [search, setSearch] = useState('')
+  const [filterType, setFilterType] = useState<PartyType | 'all'>('all')
+  const [filterStatus, setFilterStatus] = useState<'active' | 'inactive' | 'all'>('active')
+
   function openAdd() { setEditing(null); setPartyType('supplier'); setFormError(null); setPanelOpen(true) }
   function openEdit(p: PartyWithCompany) { setEditing(p); setPartyType(p.type); setFormError(null); setPanelOpen(true) }
   function closePanel() { setPanelOpen(false); setEditing(null); setFormError(null) }
@@ -82,13 +87,63 @@ export default function PartiesClient({ parties, companies, balances }: Props) {
 
   const confirmParty = parties.find((p) => p.id === confirmId)
 
+  const filtered = parties.filter((p) => {
+    if (filterStatus === 'active'   && !p.is_active) return false
+    if (filterStatus === 'inactive' &&  p.is_active) return false
+    if (filterType !== 'all' && p.type !== filterType) return false
+    if (search) {
+      const q = search.toLowerCase()
+      if (!p.name.toLowerCase().includes(q) && !(p.phone ?? '').toLowerCase().includes(q)) return false
+    }
+    return true
+  })
+
   return (
     <>
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between mb-4">
         <h1 className="text-2xl font-semibold text-gray-900">Parties</h1>
         <button onClick={openAdd} className="rounded bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700">
           + Add Party
         </button>
+      </div>
+
+      {/* Search & filters */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <input
+          type="text"
+          placeholder="Search name or phone…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="rounded border border-gray-300 px-3 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900 w-56"
+        />
+        <select
+          value={filterType}
+          onChange={(e) => setFilterType(e.target.value as PartyType | 'all')}
+          className="rounded border border-gray-300 px-3 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900"
+        >
+          <option value="all">All types</option>
+          <option value="supplier">Supplier</option>
+          <option value="customer">Customer</option>
+          <option value="both">Both</option>
+        </select>
+        <select
+          value={filterStatus}
+          onChange={(e) => setFilterStatus(e.target.value as 'active' | 'inactive' | 'all')}
+          className="rounded border border-gray-300 px-3 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900"
+        >
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+          <option value="all">All statuses</option>
+        </select>
+        {(search || filterType !== 'all' || filterStatus !== 'active') && (
+          <button
+            onClick={() => { setSearch(''); setFilterType('all'); setFilterStatus('active') }}
+            className="text-sm text-gray-400 hover:text-gray-700"
+          >
+            Clear
+          </button>
+        )}
+        <span className="ml-auto text-sm text-gray-400">{filtered.length} of {parties.length}</span>
       </div>
 
       {actionError && (
@@ -112,10 +167,12 @@ export default function PartiesClient({ parties, companies, balances }: Props) {
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
-            {parties.length === 0 && (
-              <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-400">No parties yet.</td></tr>
+            {filtered.length === 0 && (
+              <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-400">
+                {parties.length === 0 ? 'No parties yet.' : 'No parties match your filters.'}
+              </td></tr>
             )}
-            {parties.map((p) => {
+            {filtered.map((p) => {
               const bal = balanceLabel(balances[p.id] ?? Number(p.opening_balance))
               return (
                 <tr key={p.id} className={p.is_active ? '' : 'bg-gray-50'}>

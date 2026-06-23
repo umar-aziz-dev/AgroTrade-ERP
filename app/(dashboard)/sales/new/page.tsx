@@ -9,7 +9,6 @@ export default async function NewSalePage() {
     supabase
       .from('parties')
       .select('*')
-      .in('type', ['customer', 'both'])
       .eq('is_active', true)
       .order('name'),
     supabase

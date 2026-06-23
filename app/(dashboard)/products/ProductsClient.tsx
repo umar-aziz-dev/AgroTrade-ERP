@@ -30,6 +30,11 @@ export default function ProductsClient({ products, companies, dealers }: Props) 
   const [actionError, setActionError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
 
+  // Search & filter
+  const [search, setSearch] = useState('')
+  const [filterSource, setFilterSource] = useState<SourceType | 'all'>('all')
+  const [filterStatus, setFilterStatus] = useState<'active' | 'inactive' | 'all'>('active')
+
   function openAdd() {
     setEditing(null); setSourceType('company'); setCustomUnit(false)
     setFormError(null); setPanelOpen(true)
@@ -96,13 +101,63 @@ export default function ProductsClient({ products, companies, dealers }: Props) 
 
   const confirmProduct = products.find((p) => p.id === confirmId)
 
+  const filtered = products.filter((p) => {
+    if (filterStatus === 'active'   && !p.is_active) return false
+    if (filterStatus === 'inactive' &&  p.is_active) return false
+    if (filterSource !== 'all' && p.source_type !== filterSource) return false
+    if (search) {
+      const q = search.toLowerCase()
+      const srcName = (p.source_type === 'company' ? p.company_name : p.dealer_name) ?? ''
+      if (!p.name.toLowerCase().includes(q) && !srcName.toLowerCase().includes(q)) return false
+    }
+    return true
+  })
+
   return (
     <>
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between mb-4">
         <h1 className="text-2xl font-semibold text-gray-900">Products</h1>
         <button onClick={openAdd} className="rounded bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700">
           + Add Product
         </button>
+      </div>
+
+      {/* Search & filters */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <input
+          type="text"
+          placeholder="Search name or source…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="rounded border border-gray-300 px-3 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900 w-56"
+        />
+        <select
+          value={filterSource}
+          onChange={(e) => setFilterSource(e.target.value as SourceType | 'all')}
+          className="rounded border border-gray-300 px-3 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900"
+        >
+          <option value="all">All sources</option>
+          <option value="company">Company</option>
+          <option value="dealer">Dealer</option>
+        </select>
+        <select
+          value={filterStatus}
+          onChange={(e) => setFilterStatus(e.target.value as 'active' | 'inactive' | 'all')}
+          className="rounded border border-gray-300 px-3 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900"
+        >
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+          <option value="all">All statuses</option>
+        </select>
+        {(search || filterSource !== 'all' || filterStatus !== 'active') && (
+          <button
+            onClick={() => { setSearch(''); setFilterSource('all'); setFilterStatus('active') }}
+            className="text-sm text-gray-400 hover:text-gray-700"
+          >
+            Clear
+          </button>
+        )}
+        <span className="ml-auto text-sm text-gray-400">{filtered.length} of {products.length}</span>
       </div>
 
       {actionError && (
@@ -127,10 +182,12 @@ export default function ProductsClient({ products, companies, dealers }: Props) 
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
-            {products.length === 0 && (
-              <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-400">No products yet.</td></tr>
+            {filtered.length === 0 && (
+              <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-400">
+                {products.length === 0 ? 'No products yet.' : 'No products match your filters.'}
+              </td></tr>
             )}
-            {products.map((p) => (
+            {filtered.map((p) => (
               <tr key={p.id} className={p.is_active ? '' : 'bg-gray-50'}>
                 <td className="px-4 py-3 font-medium text-gray-900">{p.name}</td>
                 <td className="px-4 py-3 text-gray-600">

@@ -4,17 +4,22 @@ import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { voidSale } from '@/app/actions/sales'
 import type { SaleDetail } from '@/lib/types'
+import type { BusinessSettings } from '@/lib/utils/export-invoice-pdf'
 
-type Props = { sale: SaleDetail }
+type Props = {
+  sale: SaleDetail
+  business: BusinessSettings
+}
 
 const PAY_LABEL: Record<string, string> = { cash: 'Cash', bank: 'Bank', credit: 'Credit' }
 
-export default function SaleDetailClient({ sale: s }: Props) {
+export default function SaleDetailClient({ sale: s, business }: Props) {
   const router = useRouter()
-  const [voidOpen, setVoidOpen] = useState(false)
-  const [reason, setReason] = useState('')
+  const [voidOpen,  setVoidOpen]  = useState(false)
+  const [reason,    setReason]    = useState('')
   const [voidError, setVoidError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+  const [pdfLoading, setPdfLoading] = useState(false)
 
   const balance = Number(s.total_amount) - Number(s.amount_received)
 
@@ -30,6 +35,39 @@ export default function SaleDetailClient({ sale: s }: Props) {
     })
   }
 
+  async function handleDownloadInvoice() {
+    setPdfLoading(true)
+    try {
+      const { exportDocumentPDF } = await import('@/lib/utils/export-invoice-pdf')
+      await exportDocumentPDF(
+        'invoice',
+        {
+          number:          s.invoice_number,
+          date:            s.sale_date,
+          payment_type:    s.payment_type,
+          total_amount:    Number(s.total_amount),
+          amount_received: Number(s.amount_received),
+          notes:           s.notes,
+        },
+        (s.sale_items ?? []).map((item) => ({
+          name:       item.products?.name  ?? '—',
+          unit:       item.products?.unit  ?? '—',
+          quantity:   Number(item.quantity),
+          unit_price: Number(item.unit_price),
+          line_total: Number(item.line_total),
+        })),
+        {
+          name:    s.parties?.name    ?? '—',
+          address: s.parties?.address ?? null,
+          phone:   s.parties?.phone   ?? null,
+        },
+        business,
+      )
+    } finally {
+      setPdfLoading(false)
+    }
+  }
+
   return (
     <div className="max-w-3xl space-y-6">
       {/* Header bar */}
@@ -43,25 +81,43 @@ export default function SaleDetailClient({ sale: s }: Props) {
           </button>
           <h1 className="text-2xl font-semibold text-gray-900 font-mono">{s.invoice_number}</h1>
         </div>
-        {!s.is_voided && (
-          <div className="flex gap-3">
+        <div className="flex gap-3 items-center">
+          {/* Download Invoice */}
+          {s.is_voided ? (
+            <span title="Cannot download invoice for a voided sale"
+              className="rounded border border-gray-200 px-4 py-2 text-sm font-medium text-gray-300 bg-gray-50 cursor-not-allowed select-none">
+              Download Invoice
+            </span>
+          ) : (
             <button
-              onClick={() => router.push(`/sales/returns/new?sale_id=${s.id}`)}
-              className="rounded border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 bg-white"
+              onClick={handleDownloadInvoice}
+              disabled={pdfLoading}
+              className="rounded border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 bg-white disabled:opacity-50"
             >
-              Create Return
+              {pdfLoading ? 'Generating…' : 'Download Invoice'}
             </button>
-            <button
-              onClick={() => setVoidOpen(true)}
-              className="rounded border border-red-300 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
-            >
-              Void Sale
-            </button>
-          </div>
-        )}
-        {s.is_voided && (
-          <span className="rounded-full bg-red-100 px-3 py-1 text-sm font-medium text-red-600">VOIDED</span>
-        )}
+          )}
+
+          {!s.is_voided && (
+            <>
+              <button
+                onClick={() => router.push(`/sales/returns/new?sale_id=${s.id}`)}
+                className="rounded border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 bg-white"
+              >
+                Create Return
+              </button>
+              <button
+                onClick={() => setVoidOpen(true)}
+                className="rounded border border-red-300 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+              >
+                Void Sale
+              </button>
+            </>
+          )}
+          {s.is_voided && (
+            <span className="rounded-full bg-red-100 px-3 py-1 text-sm font-medium text-red-600">VOIDED</span>
+          )}
+        </div>
       </div>
 
       {/* Void reason banner */}

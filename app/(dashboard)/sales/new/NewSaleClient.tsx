@@ -181,7 +181,9 @@ export default function NewSaleClient({ customers, products, bankAccounts }: Pro
               <select name="customer_party_id" defaultValue="" className={INPUT}>
                 <option value="" disabled>Select customer…</option>
                 {customers.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
+                  <option key={c.id} value={c.id}>
+                    {c.name}{c.type === 'supplier' ? ' [Supplier]' : c.type === 'both' ? ' [Sup+Cust]' : ''}
+                  </option>
                 ))}
               </select>
             </div>

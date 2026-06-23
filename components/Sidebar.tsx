@@ -21,6 +21,7 @@ const NAV_ITEMS = [
   { href: '/analytics/products', label: 'Analytics: Products' },
   { href: '/analytics/payments', label: 'Analytics: Payments' },
   { href: '/reports', label: 'Reports' },
+  { href: '/settings/business', label: 'Settings' },
 ]
 
 export default function Sidebar() {

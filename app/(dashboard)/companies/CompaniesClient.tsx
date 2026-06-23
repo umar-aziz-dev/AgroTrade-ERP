@@ -28,6 +28,10 @@ export default function CompaniesClient({ companies, balances }: Props) {
   const [actionError, setActionError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
 
+  // Search & filter
+  const [search, setSearch] = useState('')
+  const [filterStatus, setFilterStatus] = useState<'active' | 'inactive' | 'all'>('active')
+
   function openAdd() { setEditing(null); setFormError(null); setPanelOpen(true) }
   function openEdit(c: Company) { setEditing(c); setFormError(null); setPanelOpen(true) }
   function closePanel() { setPanelOpen(false); setEditing(null); setFormError(null) }
@@ -62,9 +66,23 @@ export default function CompaniesClient({ companies, balances }: Props) {
 
   const confirmCompany = companies.find((c) => c.id === confirmId)
 
+  const filtered = companies.filter((c) => {
+    if (filterStatus === 'active'   && !c.is_active) return false
+    if (filterStatus === 'inactive' &&  c.is_active) return false
+    if (search) {
+      const q = search.toLowerCase()
+      if (
+        !c.name.toLowerCase().includes(q) &&
+        !(c.contact_person ?? '').toLowerCase().includes(q) &&
+        !(c.phone ?? '').toLowerCase().includes(q)
+      ) return false
+    }
+    return true
+  })
+
   return (
     <>
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between mb-4">
         <h1 className="text-2xl font-semibold text-gray-900">Companies</h1>
         <button
           onClick={openAdd}
@@ -72,6 +90,35 @@ export default function CompaniesClient({ companies, balances }: Props) {
         >
           + Add Company
         </button>
+      </div>
+
+      {/* Search & filters */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <input
+          type="text"
+          placeholder="Search name, contact or phone…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="rounded border border-gray-300 px-3 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900 w-64"
+        />
+        <select
+          value={filterStatus}
+          onChange={(e) => setFilterStatus(e.target.value as 'active' | 'inactive' | 'all')}
+          className="rounded border border-gray-300 px-3 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900"
+        >
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+          <option value="all">All statuses</option>
+        </select>
+        {(search || filterStatus !== 'active') && (
+          <button
+            onClick={() => { setSearch(''); setFilterStatus('active') }}
+            className="text-sm text-gray-400 hover:text-gray-700"
+          >
+            Clear
+          </button>
+        )}
+        <span className="ml-auto text-sm text-gray-400">{filtered.length} of {companies.length}</span>
       </div>
 
       {actionError && (
@@ -94,12 +141,14 @@ export default function CompaniesClient({ companies, balances }: Props) {
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
-            {companies.length === 0 && (
+            {filtered.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-gray-400">No companies yet.</td>
+                <td colSpan={6} className="px-4 py-8 text-center text-gray-400">
+                  {companies.length === 0 ? 'No companies yet.' : 'No companies match your filters.'}
+                </td>
               </tr>
             )}
-            {companies.map((c) => {
+            {filtered.map((c) => {
               const bal = balanceLabel(balances[c.id] ?? 0)
               return (
                 <tr key={c.id} className={c.is_active ? '' : 'bg-gray-50'}>

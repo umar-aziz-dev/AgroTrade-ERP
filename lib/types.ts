@@ -126,7 +126,7 @@ export type SaleWithRelations = Sale & {
 }
 
 export type SaleDetail = Sale & {
-  parties: { name: string } | null
+  parties: { name: string; address: string | null; phone: string | null } | null
   bank_accounts: { bank_name: string; account_title: string } | null
   sale_items: (SaleItem & { products: { name: string; unit: string } | null })[]
 }
