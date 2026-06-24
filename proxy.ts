@@ -8,6 +8,8 @@ export async function proxy(request: NextRequest) {
   const isPublicRoute = PUBLIC_ROUTES.includes(pathname)
 
   let response = NextResponse.next({ request })
+  console.log("Supabase URL:", process.env.NEXT_PUBLIC_SUPABASE_URL)
+  console.log("Supabase Anon Key:", process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
 
   // Build a Supabase client that can read/write cookies on the response
   const supabase = createServerClient(
@@ -30,6 +32,7 @@ export async function proxy(request: NextRequest) {
       },
     }
   )
+
 
   // Refresh the session (extends cookie expiry on each request)
   const {
