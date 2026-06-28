@@ -150,6 +150,7 @@ export default function NewSaleClient({ customers, products, bankAccounts }: Pro
           ctn_qty:    parseFloat(i.ctn_qty) || 0,
           loose_qty:  parseFloat(i.loose_qty) || 0,
           unit_price: parseFloat(i.unit_price),
+          company_id: null,
         })),
       })
 
