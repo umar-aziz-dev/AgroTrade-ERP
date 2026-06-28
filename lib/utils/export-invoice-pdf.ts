@@ -12,6 +12,12 @@ export type BusinessSettings = {
 export type DocItem = {
   name: string
   unit: string
+  pack_size?: string | null
+  pack_unit?: string | null
+  packs_per_ctn?: number | null
+  ctn_qty?: number | null
+  loose_qty?: number | null
+  batch_number?: string | null
   quantity: number
   unit_price: number
   line_total: number
@@ -163,23 +169,37 @@ export async function exportDocumentPDF(
   doc.setTextColor(0)
   autoTable(doc, {
     startY: tableStartY,
-    head: [['#', 'Product', 'Unit', 'Qty', 'Unit Price', 'Total']],
-    body: items.map((item, i) => [
-      String(i + 1),
-      item.name,
-      item.unit,
-      Number(item.quantity).toLocaleString(),
-      Number(item.unit_price).toLocaleString(),
-      Number(item.line_total).toLocaleString(),
-    ]),
-    styles:      { fontSize: 9, cellPadding: 3 },
-    headStyles:  { fillColor: [30, 30, 30], textColor: 255, fontStyle: 'bold', fontSize: 9 },
+    head: [['S.No', 'Name of Goods', 'Pack Size', 'CTN Pack', 'Batch No', 'QTY', 'CTN QTY', 'Loose QTY', 'Rate', 'Total']],
+    body: items.map((item, i) => {
+      const ctnPack = Number(item.packs_per_ctn ?? 0)
+      const ctnQty = Number(item.ctn_qty ?? 0)
+      const looseQty = Number(item.loose_qty ?? 0)
+
+      return [
+        String(i + 1),
+        item.name,
+        item.pack_size ? `${item.pack_size} ${item.pack_unit ?? ''}` : item.unit,
+        ctnPack > 0 ? ctnPack.toLocaleString() : '',
+        item.batch_number ?? '',
+        Number(item.quantity).toLocaleString(),
+        ctnQty > 0 ? ctnQty.toLocaleString(undefined, { maximumFractionDigits: 2 }) : '',
+        looseQty > 0 ? looseQty.toLocaleString(undefined, { maximumFractionDigits: 2 }) : '',
+        Number(item.unit_price).toLocaleString(),
+        Number(item.line_total).toLocaleString(),
+      ]
+    }),
+    styles:      { fontSize: 8, cellPadding: 2.2 },
+    headStyles:  { fillColor: [30, 30, 30], textColor: 255, fontStyle: 'bold', fontSize: 8 },
     columnStyles: {
-      0: { cellWidth: 8,  halign: 'center' },
-      2: { cellWidth: 18, halign: 'center' },
-      3: { cellWidth: 18, halign: 'right' },
-      4: { cellWidth: 28, halign: 'right' },
-      5: { cellWidth: 28, halign: 'right' },
+      0: { cellWidth: 11, halign: 'center' },
+      1: { cellWidth: 36 },
+      2: { cellWidth: 18 },
+      3: { cellWidth: 16, halign: 'right' },
+      4: { cellWidth: 20 },
+      5: { cellWidth: 14, halign: 'right' },
+      6: { cellWidth: 16, halign: 'right' },
+      7: { cellWidth: 18, halign: 'right' },
+      8: { cellWidth: 22, halign: 'right' },
     },
     alternateRowStyles: { fillColor: [248, 249, 250] },
     margin: { left: marginL, right: marginR },

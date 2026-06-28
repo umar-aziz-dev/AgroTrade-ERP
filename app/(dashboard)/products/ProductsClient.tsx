@@ -4,27 +4,30 @@ import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import SlideOver from '@/components/SlideOver'
 import ConfirmDialog from '@/components/ConfirmDialog'
+import { exportToExcel } from '@/lib/utils/export-excel'
 import {
   createProduct,
   updateProduct,
   deactivateProduct,
   reactivateProduct,
 } from '@/app/actions/products'
-import type { Company, Party, Product, SourceType } from '@/lib/types'
+import type { Company, Party, Product, ProductCategory, SourceType } from '@/lib/types'
 
 type Props = {
-  products: (Product & { company_name: string | null; dealer_name: string | null })[]
+  products: (Product & { category_name: string | null; company_name: string | null; dealer_name: string | null })[]
   companies: Company[]
   dealers: Party[]
+  categories: ProductCategory[]
 }
 
 const UNITS = ['Bag', 'Litre', 'Kg', 'Bottle', 'Drum', 'Piece', 'Box']
 
-export default function ProductsClient({ products, companies, dealers }: Props) {
+export default function ProductsClient({ products, companies, dealers, categories }: Props) {
   const [panelOpen, setPanelOpen] = useState(false)
   const [editing, setEditing] = useState<Product | null>(null)
   const [sourceType, setSourceType] = useState<SourceType>('company')
   const [customUnit, setCustomUnit] = useState(false)
+  const [isCottonBased, setIsCottonBased] = useState(false)
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -33,20 +36,22 @@ export default function ProductsClient({ products, companies, dealers }: Props) 
   // Search & filter
   const [search, setSearch] = useState('')
   const [filterSource, setFilterSource] = useState<SourceType | 'all'>('all')
+  const [filterCategory, setFilterCategory] = useState<string>('all')
   const [filterStatus, setFilterStatus] = useState<'active' | 'inactive' | 'all'>('active')
 
   function openAdd() {
-    setEditing(null); setSourceType('company'); setCustomUnit(false)
+    setEditing(null); setSourceType('company'); setCustomUnit(false); setIsCottonBased(false)
     setFormError(null); setPanelOpen(true)
   }
 
   function openEdit(p: Product) {
     setEditing(p); setSourceType(p.source_type)
     setCustomUnit(!UNITS.includes(p.unit))
+    setIsCottonBased(Boolean(p.is_cotton_based))
     setFormError(null); setPanelOpen(true)
   }
 
-  function closePanel() { setPanelOpen(false); setEditing(null); setFormError(null) }
+  function closePanel() { setPanelOpen(false); setEditing(null); setIsCottonBased(false); setFormError(null) }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -54,13 +59,27 @@ export default function ProductsClient({ products, companies, dealers }: Props) 
 
     // Frontend validation
     const name = (fd.get('name') as string).trim()
+    const categoryId = fd.get('category_id') as string
+    const newCategory = ((fd.get('new_category') as string | null) ?? '').trim()
+    const packsPerCtn = fd.get('packs_per_ctn') as string
     const unit = (fd.get('unit') as string).trim()
     const purchasePrice = fd.get('default_purchase_price') as string
     const salePrice = fd.get('default_sale_price') as string
     const company_id = fd.get('company_id') as string
     const dealer_party_id = fd.get('dealer_party_id') as string
+    const isCottonBasedValue = fd.get('is_cotton_based') === 'true'
 
     if (!name) { setFormError('Product name is required.'); return }
+    if (!categoryId && !newCategory) { setFormError('Select a category or add a new one.'); return }
+    if (packsPerCtn === '' || isNaN(Number(packsPerCtn)) || Number(packsPerCtn) <= 0) {
+      setFormError('Packs per CTN must be greater than 0.'); return
+    }
+    if (isCottonBasedValue && Number(packsPerCtn) <= 1) {
+      setFormError('Cotton-based products must use more than one pack per carton.'); return
+    }
+    if (!isCottonBasedValue && Number(packsPerCtn) !== 1) {
+      setFormError('Simple quantity products should use one pack per carton.'); return
+    }
     if (!unit) { setFormError('Unit is required.'); return }
     if (purchasePrice === '' || isNaN(Number(purchasePrice)) || Number(purchasePrice) < 0) {
       setFormError('Purchase price must be 0 or greater.'); return
@@ -72,9 +91,13 @@ export default function ProductsClient({ products, companies, dealers }: Props) 
     if (sourceType === 'dealer' && !dealer_party_id) { setFormError('Please select a supplier.'); return }
 
     if (!editing) {
-      const openingStock = fd.get('opening_stock') as string
-      if (openingStock === '' || isNaN(Number(openingStock)) || Number(openingStock) < 0) {
-        setFormError('Opening stock must be 0 or greater.'); return
+      const openingCtn = (fd.get('opening_ctn_qty') as string) || '0'
+      const openingLoose = (fd.get('opening_loose_qty') as string) || '0'
+      if (isNaN(Number(openingCtn)) || Number(openingCtn) < 0 || isNaN(Number(openingLoose)) || Number(openingLoose) < 0) {
+        setFormError('Opening stock cannot be negative.'); return
+      }
+      if (!isCottonBasedValue && Number(openingCtn) > 0) {
+        setFormError('Simple quantity products should use loose opening packs only.'); return
       }
     }
 
@@ -105,21 +128,83 @@ export default function ProductsClient({ products, companies, dealers }: Props) 
     if (filterStatus === 'active'   && !p.is_active) return false
     if (filterStatus === 'inactive' &&  p.is_active) return false
     if (filterSource !== 'all' && p.source_type !== filterSource) return false
+    if (filterCategory !== 'all' && p.category_id !== filterCategory) return false
     if (search) {
       const q = search.toLowerCase()
       const srcName = (p.source_type === 'company' ? p.company_name : p.dealer_name) ?? ''
-      if (!p.name.toLowerCase().includes(q) && !srcName.toLowerCase().includes(q)) return false
+      const haystack = [
+        p.name,
+        p.category_name,
+        p.brand_name,
+        p.generic_name,
+        p.batch_number,
+        p.pack_size,
+        srcName,
+      ].filter(Boolean).join(' ').toLowerCase()
+      if (!haystack.includes(q)) return false
     }
     return true
   })
+
+  function handleExportProducts() {
+    const rows = [...products]
+      .sort((a, b) =>
+        `${a.category_name ?? 'Uncategorized'} ${a.name}`.localeCompare(`${b.category_name ?? 'Uncategorized'} ${b.name}`)
+      )
+      .map((p) => ({
+        category: p.category_name ?? 'Uncategorized',
+        batch_number: p.batch_number ?? '',
+        brand_name: p.brand_name ?? '',
+        generic_name: p.generic_name ?? '',
+        name: p.name,
+        pack_size: p.pack_size ?? '',
+        pack_unit: p.pack_unit ?? '',
+        packs_per_ctn: Number(p.packs_per_ctn ?? 1),
+        unit: p.unit,
+        rate: Number(p.default_sale_price),
+        purchase_price: Number(p.default_purchase_price),
+        current_stock: Number(p.current_stock),
+        source: p.source_type === 'company' ? (p.company_name ?? '') : (p.dealer_name ?? ''),
+        status: p.is_active ? 'Active' : 'Inactive',
+      }))
+
+    exportToExcel(
+      'Products by Category',
+      [
+        { header: 'Category', dataKey: 'category' },
+        { header: 'Batch Number', dataKey: 'batch_number' },
+        { header: 'Brand Name', dataKey: 'brand_name' },
+        { header: 'Generic Name', dataKey: 'generic_name' },
+        { header: 'Product Name', dataKey: 'name' },
+        { header: 'Pack Size', dataKey: 'pack_size' },
+        { header: 'Pack Unit', dataKey: 'pack_unit' },
+        { header: 'Packs / CTN', dataKey: 'packs_per_ctn', type: 'number' },
+        { header: 'Unit', dataKey: 'unit' },
+        { header: 'Price / Rate', dataKey: 'rate', type: 'number' },
+        { header: 'Purchase Price', dataKey: 'purchase_price', type: 'number' },
+        { header: 'Current Stock', dataKey: 'current_stock', type: 'number' },
+        { header: 'Source', dataKey: 'source' },
+        { header: 'Status', dataKey: 'status' },
+      ],
+      rows,
+    )
+  }
 
   return (
     <>
       <div className="flex items-center justify-between mb-4">
         <h1 className="text-2xl font-semibold text-gray-900">Products</h1>
-        <button onClick={openAdd} className="rounded bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700">
-          + Add Product
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleExportProducts}
+            className="rounded border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            Export Excel
+          </button>
+          <button onClick={openAdd} className="rounded bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700">
+            + Add Product
+          </button>
+        </div>
       </div>
 
       {/* Search & filters */}
@@ -131,6 +216,16 @@ export default function ProductsClient({ products, companies, dealers }: Props) 
           onChange={(e) => setSearch(e.target.value)}
           className="rounded border border-gray-300 px-3 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900 w-56"
         />
+        <select
+          value={filterCategory}
+          onChange={(e) => setFilterCategory(e.target.value)}
+          className="rounded border border-gray-300 px-3 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900"
+        >
+          <option value="all">All categories</option>
+          {categories.map((c) => (
+            <option key={c.id} value={c.id}>{c.name}</option>
+          ))}
+        </select>
         <select
           value={filterSource}
           onChange={(e) => setFilterSource(e.target.value as SourceType | 'all')}
@@ -149,9 +244,9 @@ export default function ProductsClient({ products, companies, dealers }: Props) 
           <option value="inactive">Inactive</option>
           <option value="all">All statuses</option>
         </select>
-        {(search || filterSource !== 'all' || filterStatus !== 'active') && (
+        {(search || filterCategory !== 'all' || filterSource !== 'all' || filterStatus !== 'active') && (
           <button
-            onClick={() => { setSearch(''); setFilterSource('all'); setFilterStatus('active') }}
+            onClick={() => { setSearch(''); setFilterCategory('all'); setFilterSource('all'); setFilterStatus('active') }}
             className="text-sm text-gray-400 hover:text-gray-700"
           >
             Clear
@@ -172,10 +267,12 @@ export default function ProductsClient({ products, companies, dealers }: Props) 
           <thead className="bg-gray-50">
             <tr>
               <th className="px-4 py-3 text-left font-medium text-gray-600">Name</th>
+              <th className="px-4 py-3 text-left font-medium text-gray-600">Category</th>
+              <th className="px-4 py-3 text-left font-medium text-gray-600">Brand / Generic</th>
+              <th className="px-4 py-3 text-left font-medium text-gray-600">Batch</th>
+              <th className="px-4 py-3 text-left font-medium text-gray-600">Pack</th>
               <th className="px-4 py-3 text-left font-medium text-gray-600">Source</th>
-              <th className="px-4 py-3 text-left font-medium text-gray-600">Unit</th>
-              <th className="px-4 py-3 text-left font-medium text-gray-600">Purchase Price</th>
-              <th className="px-4 py-3 text-left font-medium text-gray-600">Sale Price</th>
+              <th className="px-4 py-3 text-left font-medium text-gray-600">Rate</th>
               <th className="px-4 py-3 text-left font-medium text-gray-600">Stock</th>
               <th className="px-4 py-3 text-left font-medium text-gray-600">Status</th>
               <th className="px-4 py-3" />
@@ -183,21 +280,36 @@ export default function ProductsClient({ products, companies, dealers }: Props) 
           </thead>
           <tbody className="divide-y divide-gray-100">
             {filtered.length === 0 && (
-              <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-400">
+              <tr><td colSpan={10} className="px-4 py-8 text-center text-gray-400">
                 {products.length === 0 ? 'No products yet.' : 'No products match your filters.'}
               </td></tr>
             )}
             {filtered.map((p) => (
               <tr key={p.id} className={p.is_active ? '' : 'bg-gray-50'}>
                 <td className="px-4 py-3 font-medium text-gray-900">{p.name}</td>
+                <td className="px-4 py-3 text-gray-600">{p.category_name ?? '—'}</td>
+                <td className="px-4 py-3 text-gray-600">
+                  <div>{p.brand_name ?? '—'}</div>
+                  {p.generic_name && <div className="text-xs text-gray-400">{p.generic_name}</div>}
+                </td>
+                <td className="px-4 py-3 text-gray-600">{p.batch_number ?? '—'}</td>
+                <td className="px-4 py-3 text-gray-600">
+                  <div>{p.pack_size ? `${p.pack_size} ${p.pack_unit ?? ''}` : '—'}</div>
+                  <div className="text-xs text-gray-400">
+                    {Number(p.packs_per_ctn ?? 1) > 1 ? `CTN ${Number(p.packs_per_ctn).toLocaleString()}` : 'Single pack'}
+                  </div>
+                  <div className="text-xs text-gray-500">
+                    {p.is_cotton_based ? 'Cotton-based' : 'Simple'}
+                  </div>
+                </td>
                 <td className="px-4 py-3 text-gray-600">
                   <span className="text-xs text-gray-400 mr-1">{p.source_type === 'company' ? 'Co.' : 'Sup.'}</span>
                   {p.source_type === 'company' ? p.company_name : p.dealer_name}
                 </td>
-                <td className="px-4 py-3 text-gray-600">{p.unit}</td>
-                <td className="px-4 py-3 text-gray-700">{Number(p.default_purchase_price).toLocaleString()}</td>
                 <td className="px-4 py-3 text-gray-700">{Number(p.default_sale_price).toLocaleString()}</td>
-                <td className="px-4 py-3 text-gray-700">{Number(p.current_stock).toLocaleString()}</td>
+                <td className="px-4 py-3 text-gray-700">
+                  {Number(p.current_stock).toLocaleString()} <span className="text-xs text-gray-400">{p.unit}</span>
+                </td>
                 <td className="px-4 py-3">
                   {p.is_active
                     ? <span className="inline-block rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700">Active</span>
@@ -236,6 +348,117 @@ export default function ProductsClient({ products, companies, dealers }: Props) 
               defaultValue={editing?.name}
               className="w-full rounded border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900"
             />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Category *</label>
+              <select
+                name="category_id"
+                defaultValue={editing?.category_id ?? ''}
+                className="w-full rounded border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900"
+              >
+                <option value="">Select category…</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Or New Category</label>
+              <input
+                name="new_category"
+                placeholder="e.g. Herbicide"
+                className="w-full rounded border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Brand Name</label>
+              <input
+                name="brand_name"
+                defaultValue={editing?.brand_name ?? ''}
+                placeholder="Brand"
+                className="w-full rounded border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Generic Name</label>
+              <input
+                name="generic_name"
+                defaultValue={editing?.generic_name ?? ''}
+                placeholder="Generic / formula"
+                className="w-full rounded border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Batch Number</label>
+              <input
+                name="batch_number"
+                defaultValue={editing?.batch_number ?? ''}
+                className="w-full rounded border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Pack Size</label>
+              <input
+                name="pack_size"
+                defaultValue={editing?.pack_size ?? ''}
+                placeholder="e.g. 500 ml"
+                className="w-full rounded border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Pack Unit</label>
+              <input
+                name="pack_unit"
+                defaultValue={editing?.pack_unit ?? ''}
+                placeholder="e.g. bottle, packet"
+                className="w-full rounded border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Packs per CTN *</label>
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                name="packs_per_ctn"
+                defaultValue={editing?.packs_per_ctn ?? 1}
+                className="w-full rounded border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Product Type *</label>
+            <div className="flex rounded border border-gray-300 overflow-hidden text-sm font-medium">
+              <button
+                type="button"
+                onClick={() => setIsCottonBased(false)}
+                className={`flex-1 py-2 transition-colors ${!isCottonBased ? 'bg-gray-900 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`}
+              >
+                Simple quantity
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsCottonBased(true)}
+                className={`flex-1 py-2 border-l border-gray-300 transition-colors ${isCottonBased ? 'bg-gray-900 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`}
+              >
+                Cotton / CTN based
+              </button>
+            </div>
+            <input type="hidden" name="is_cotton_based" value={isCottonBased ? 'true' : 'false'} />
+            <p className="mt-1 text-xs text-gray-400">
+              {isCottonBased
+                ? 'Cotton-based products use carton and loose packs in purchases and sales.'
+                : 'Simple products use one pack per carton and no carton logic.'}
+            </p>
           </div>
 
           {/* Source type toggle */}
@@ -330,7 +553,7 @@ export default function ProductsClient({ products, companies, dealers }: Props) 
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Sale Price *</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Price / Rate *</label>
               <input
                 type="number" step="0.01" min="0"
                 name="default_sale_price"
@@ -353,14 +576,26 @@ export default function ProductsClient({ products, companies, dealers }: Props) 
               <p className="mt-1 text-xs text-gray-400">Updated through purchases, sales, and adjustments only.</p>
             </div>
           ) : (
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Opening Stock *</label>
-              <input
-                type="number" step="0.01" min="0"
-                name="opening_stock"
-                defaultValue="0"
-                className="w-full rounded border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900"
-              />
+            <div className="grid gap-3">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Opening Cartons</label>
+                <input
+                  type="number" step="0.01" min="0"
+                  name="opening_ctn_qty"
+                  defaultValue="0"
+                  className="w-full rounded border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900"
+                />
+                <p className="mt-1 text-xs text-gray-400">Leave blank or zero for single-pack products.</p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Opening Loose Packs</label>
+                <input
+                  type="number" step="0.01" min="0"
+                  name="opening_loose_qty"
+                  defaultValue="0"
+                  className="w-full rounded border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900"
+                />
+              </div>
             </div>
           )}
 

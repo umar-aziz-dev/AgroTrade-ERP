@@ -10,7 +10,7 @@ export type CreateSaleInput = {
   payment_type: string
   amount_received: number
   bank_account_id: string | null
-  items: { product_id: string; quantity: number; unit_price: number }[]
+  items: { product_id: string; quantity: number; ctn_qty: number; loose_qty: number; unit_price: number; company_id: string | null }[]
 }
 
 export async function createSale(

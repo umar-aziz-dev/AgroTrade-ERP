@@ -152,7 +152,11 @@ export default function CompaniesClient({ companies, balances }: Props) {
               const bal = balanceLabel(balances[c.id] ?? 0)
               return (
                 <tr key={c.id} className={c.is_active ? '' : 'bg-gray-50'}>
-                  <td className="px-4 py-3 font-medium text-gray-900">{c.name}</td>
+                  <td className="px-4 py-3 font-medium text-gray-900">
+                    <Link href={`/companies/${c.id}/ledger`} className="hover:underline text-gray-900">
+                      {c.name}
+                    </Link>
+                  </td>
                   <td className="px-4 py-3 text-gray-600">{c.contact_person ?? '—'}</td>
                   <td className="px-4 py-3 text-gray-600">{c.phone ?? '—'}</td>
                   <td className="px-4 py-3">

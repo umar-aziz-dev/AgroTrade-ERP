@@ -1,7 +1,8 @@
--- Grant table-level access to the authenticated role for all business tables.
--- Migrations created via SQL do not auto-grant privileges the way the Supabase
--- dashboard does, so every table needs an explicit GRANT.
+-- Grant access to all public schema objects for the authenticated role.
+-- Tables created via SQL migrations do not auto-grant privileges the way
+-- the Supabase dashboard does, so every object needs an explicit grant.
 
+-- Tables
 grant select, insert, update, delete on public.companies             to authenticated;
 grant select, insert, update, delete on public.parties               to authenticated;
 grant select, insert, update, delete on public.products              to authenticated;
@@ -21,7 +22,14 @@ grant select, insert, update, delete on public.counters              to authenti
 grant select, insert, update, delete on public.settings              to authenticated;
 grant select, insert, update, delete on public.stock_adjustments     to authenticated;
 
--- Enable RLS on every table (required before policies take effect)
+-- Views
+grant select on public.party_current_balances   to authenticated;
+grant select on public.company_current_balances to authenticated;
+
+-- RPC functions (covers all current and future functions in the public schema)
+grant execute on all functions in schema public to authenticated;
+
+-- Enable RLS on every table
 alter table public.companies             enable row level security;
 alter table public.parties               enable row level security;
 alter table public.products              enable row level security;
@@ -41,7 +49,7 @@ alter table public.counters              enable row level security;
 alter table public.settings              enable row level security;
 alter table public.stock_adjustments     enable row level security;
 
--- Single-owner ERP: any authenticated user can read and write all rows
+-- RLS policies — single-owner ERP, any authenticated session has full access
 create policy "authenticated full access" on public.companies             for all to authenticated using (true) with check (true);
 create policy "authenticated full access" on public.parties               for all to authenticated using (true) with check (true);
 create policy "authenticated full access" on public.products              for all to authenticated using (true) with check (true);

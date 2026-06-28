@@ -29,6 +29,13 @@ export type Party = {
 
 export type SourceType = 'company' | 'dealer'
 
+export type ProductCategory = {
+  id: string
+  name: string
+  is_active: boolean
+  created_at: string
+}
+
 export type BankAccount = {
   id: string
   bank_name: string
@@ -77,6 +84,8 @@ export type PurchaseItem = {
   purchase_id: string
   product_id: string
   quantity: number
+  ctn_qty: number
+  loose_qty: number
   unit_price: number
   line_total: number
   created_at: string
@@ -114,7 +123,10 @@ export type SaleItem = {
   id: string
   sale_id: string
   product_id: string
+  company_id: string | null
   quantity: number
+  ctn_qty: number
+  loose_qty: number
   unit_price: number
   line_total: number
   created_at: string
@@ -128,12 +140,30 @@ export type SaleWithRelations = Sale & {
 export type SaleDetail = Sale & {
   parties: { name: string; address: string | null; phone: string | null } | null
   bank_accounts: { bank_name: string; account_title: string } | null
-  sale_items: (SaleItem & { products: { name: string; unit: string } | null })[]
+  sale_items: (SaleItem & {
+    products: {
+      name: string
+      unit: string
+      pack_size: string | null
+      pack_unit: string | null
+      packs_per_ctn: number
+      batch_number: string | null
+    } | null
+    companies: { name: string } | null
+  })[]
 }
 
 export type Product = {
   id: string
   name: string
+  category_id: string | null
+  batch_number: string | null
+  brand_name: string | null
+  generic_name: string | null
+  pack_size: string | null
+  pack_unit: string | null
+  packs_per_ctn: number
+  is_cotton_based: boolean
   source_type: SourceType
   company_id: string | null
   dealer_party_id: string | null

@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { createPurchase } from '@/app/actions/purchases'
+import ProductSearchSelect from '@/components/ProductSearchSelect'
 import type { BankAccount, Company, Party, Product } from '@/lib/types'
 
 type Props = {
@@ -15,12 +16,13 @@ type Props = {
 type LineItem = {
   key: string
   product_id: string
-  quantity: string
+  ctn_qty: string
+  loose_qty: string
   unit_price: string
 }
 
 function newLine(): LineItem {
-  return { key: crypto.randomUUID(), product_id: '', quantity: '1', unit_price: '' }
+  return { key: crypto.randomUUID(), product_id: '', ctn_qty: '0', loose_qty: '1', unit_price: '' }
 }
 
 const INPUT = 'w-full rounded border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900'
@@ -56,8 +58,16 @@ export default function NewPurchaseClient({ suppliers, companies, products, bank
   }
 
   // ── Computed totals ────────────────────────────────────────────────
+  function itemQuantity(item: LineItem) {
+    const product = products.find((p) => p.id === item.product_id)
+    const packsPerCtn = product ? Number(product.packs_per_ctn ?? 1) : 1
+    const ctnQty = parseFloat(item.ctn_qty) || 0
+    const looseQty = parseFloat(item.loose_qty) || 0
+    return ctnQty * packsPerCtn + looseQty
+  }
+
   function lineTotal(item: LineItem) {
-    const q = parseFloat(item.quantity) || 0
+    const q = itemQuantity(item)
     const p = parseFloat(item.unit_price) || 0
     return q * p
   }
@@ -84,11 +94,13 @@ export default function NewPurchaseClient({ suppliers, companies, products, bank
     if (items.length === 0) { setFormError('Add at least one product line.'); return }
 
     for (const item of items) {
-      if (!item.product_id)                          { setFormError('Select a product for every line.'); return }
-      const q = parseFloat(item.quantity)
+      if (!item.product_id)                                   { setFormError('Select a product for every line.'); return }
+      const q = itemQuantity(item)
       const p = parseFloat(item.unit_price)
-      if (isNaN(q) || q <= 0)                        { setFormError('Quantity must be greater than 0.'); return }
-      if (item.unit_price === '' || isNaN(p) || p < 0) { setFormError('Unit price must be 0 or greater.'); return }
+      if (isNaN(q) || q <= 0)                                 { setFormError('Total quantity must be greater than 0.'); return }
+      if (isNaN(parseFloat(item.ctn_qty)) || parseFloat(item.ctn_qty) < 0) { setFormError('Carton quantity cannot be negative.'); return }
+      if (isNaN(parseFloat(item.loose_qty)) || parseFloat(item.loose_qty) < 0) { setFormError('Loose quantity cannot be negative.'); return }
+      if (item.unit_price === '' || isNaN(p) || p < 0)      { setFormError('Unit price must be 0 or greater.'); return }
     }
 
     const amount_paid = parseFloat(amount_paid_raw) || 0
@@ -110,7 +122,9 @@ export default function NewPurchaseClient({ suppliers, companies, products, bank
         bank_account_id,
         items: items.map((i) => ({
           product_id: i.product_id,
-          quantity:   parseFloat(i.quantity),
+          quantity:   itemQuantity(i),
+          ctn_qty:    parseFloat(i.ctn_qty) || 0,
+          loose_qty:  parseFloat(i.loose_qty) || 0,
           unit_price: parseFloat(i.unit_price),
         })),
       })
@@ -199,35 +213,41 @@ export default function NewPurchaseClient({ suppliers, companies, products, bank
       <section className="rounded-lg border border-gray-200 bg-white p-5 space-y-3">
         <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">Products</h2>
 
-        <div className="grid grid-cols-[1fr_90px_110px_100px_32px] gap-2 text-xs font-medium text-gray-500 px-1">
+        <div className="grid grid-cols-[1fr_90px_90px_90px_110px_32px] gap-2 text-xs font-medium text-gray-500 px-1">
           <span>Product</span>
-          <span>Qty</span>
-          <span>Unit Price</span>
+          <span>CTN Qty</span>
+          <span>Loose Qty</span>
+          <span>Price</span>
           <span className="text-right">Line Total</span>
           <span />
         </div>
 
         {items.map((item) => (
-          <div key={item.key} className="grid grid-cols-[1fr_90px_110px_100px_32px] gap-2 items-center">
-            <select
+          <div key={item.key} className="grid grid-cols-[1fr_90px_90px_90px_110px_32px] gap-2 items-center">
+            <ProductSearchSelect
+              products={products.filter((p) => p.is_active)}
               value={item.product_id}
-              onChange={(e) => updateItem(item.key, 'product_id', e.target.value)}
-              className={INPUT}
-            >
-              <option value="" disabled>Select product…</option>
-              {products.filter((p) => p.is_active).map((p) => (
-                <option key={p.id} value={p.id}>{p.name} ({p.unit})</option>
-              ))}
-            </select>
+              onChange={(id) => updateItem(item.key, 'product_id', id)}
+            />
 
             <input
               type="number"
-              min="0.01"
+              min="0"
               step="0.01"
-              value={item.quantity}
-              onChange={(e) => updateItem(item.key, 'quantity', e.target.value)}
+              value={item.ctn_qty}
+              onChange={(e) => updateItem(item.key, 'ctn_qty', e.target.value)}
               className={INPUT}
-              placeholder="Qty"
+              placeholder="CTN"
+            />
+
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              value={item.loose_qty}
+              onChange={(e) => updateItem(item.key, 'loose_qty', e.target.value)}
+              className={INPUT}
+              placeholder="Loose"
             />
 
             <input

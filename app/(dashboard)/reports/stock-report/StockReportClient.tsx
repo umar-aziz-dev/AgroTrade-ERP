@@ -10,6 +10,7 @@ type Row = {
   minimum_stock_level: number | null
   default_purchase_price: number
   default_sale_price: number
+  avg_cost: number | null
   companies: { name: string } | null
 }
 
@@ -19,29 +20,33 @@ const fmt  = (n: number) => `Rs. ${Number(n).toLocaleString()}`
 const fmtQ = (n: number, unit: string) => `${Number(n).toLocaleString()} ${unit}`
 
 const columns = [
-  { header: 'Product',       dataKey: 'name' },
-  { header: 'Company',       dataKey: 'company' },
-  { header: 'Unit',          dataKey: 'unit' },
-  { header: 'Stock Qty',     dataKey: 'current_stock',          type: 'number' as const },
-  { header: 'Min Stock',     dataKey: 'minimum_stock_level',    type: 'number' as const },
-  { header: 'Purchase Price',dataKey: 'default_purchase_price', type: 'number' as const },
-  { header: 'Sale Price',    dataKey: 'default_sale_price',     type: 'number' as const },
-  { header: 'Stock Value',   dataKey: 'stock_value',            type: 'number' as const },
+  { header: 'Product',        dataKey: 'name' },
+  { header: 'Company',        dataKey: 'company' },
+  { header: 'Unit',           dataKey: 'unit' },
+  { header: 'Stock Qty',      dataKey: 'current_stock',       type: 'number' as const },
+  { header: 'Min Stock',      dataKey: 'minimum_stock_level', type: 'number' as const },
+  { header: 'Avg Cost',       dataKey: 'avg_cost',            type: 'number' as const },
+  { header: 'Sale Price',     dataKey: 'default_sale_price',  type: 'number' as const },
+  { header: 'Stock Value',    dataKey: 'stock_value',         type: 'number' as const },
 ]
 
 export default function StockReportClient({ rows }: Props) {
-  const exportRows = rows.map((r) => ({
-    name:                   r.name,
-    company:                (r.companies as unknown as { name: string } | null)?.name ?? '—',
-    unit:                   r.unit,
-    current_stock:          Number(r.current_stock),
-    minimum_stock_level:    r.minimum_stock_level !== null ? Number(r.minimum_stock_level) : '',
-    default_purchase_price: Number(r.default_purchase_price),
-    default_sale_price:     Number(r.default_sale_price),
-    stock_value:            Number(r.current_stock) * Number(r.default_sale_price),
-  }))
+  const exportRows = rows.map((r) => {
+    const avgCost   = r.avg_cost !== null ? Number(r.avg_cost) : Number(r.default_purchase_price)
+    const stockVal  = Number(r.current_stock) * avgCost
+    return {
+      name:                   r.name,
+      company:                (r.companies as unknown as { name: string } | null)?.name ?? '—',
+      unit:                   r.unit,
+      current_stock:          Number(r.current_stock),
+      minimum_stock_level:    r.minimum_stock_level !== null ? Number(r.minimum_stock_level) : '',
+      avg_cost:               avgCost,
+      default_sale_price:     Number(r.default_sale_price),
+      stock_value:            stockVal,
+    }
+  })
 
-  const totalValue = exportRows.reduce((s, r) => s + (Number(r.stock_value) || 0), 0)
+  const totalValue    = exportRows.reduce((s, r) => s + (Number(r.stock_value) || 0), 0)
   const lowStockCount = rows.filter(
     (r) => r.minimum_stock_level !== null && Number(r.current_stock) <= Number(r.minimum_stock_level)
   ).length
@@ -71,8 +76,10 @@ export default function StockReportClient({ rows }: Props) {
               <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-400">No products found.</td></tr>
             )}
             {rows.map((r) => {
-              const lowStock = r.minimum_stock_level !== null && Number(r.current_stock) <= Number(r.minimum_stock_level)
-              const stockVal = Number(r.current_stock) * Number(r.default_sale_price)
+              const lowStock  = r.minimum_stock_level !== null && Number(r.current_stock) <= Number(r.minimum_stock_level)
+              const avgCost   = r.avg_cost !== null ? Number(r.avg_cost) : Number(r.default_purchase_price)
+              const stockVal  = Number(r.current_stock) * avgCost
+              const isDefault = r.avg_cost === null
               return (
                 <tr key={r.id} className={`hover:bg-gray-50 ${lowStock ? 'bg-red-50' : ''}`}>
                   <td className="px-4 py-3 font-medium text-gray-900">
@@ -89,7 +96,10 @@ export default function StockReportClient({ rows }: Props) {
                   <td className="px-4 py-3 text-right text-gray-500">
                     {r.minimum_stock_level !== null ? fmtQ(Number(r.minimum_stock_level), r.unit) : '—'}
                   </td>
-                  <td className="px-4 py-3 text-right text-gray-700">{fmt(Number(r.default_purchase_price))}</td>
+                  <td className="px-4 py-3 text-right text-gray-700">
+                    {fmt(avgCost)}
+                    {isDefault && <span className="ml-1 text-xs text-gray-400">(default)</span>}
+                  </td>
                   <td className="px-4 py-3 text-right text-gray-700">{fmt(Number(r.default_sale_price))}</td>
                   <td className="px-4 py-3 text-right font-medium text-gray-900">{fmt(stockVal)}</td>
                 </tr>

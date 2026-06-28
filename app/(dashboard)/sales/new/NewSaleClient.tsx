@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { createSale } from '@/app/actions/sales'
+import ProductSearchSelect from '@/components/ProductSearchSelect'
 import type { BankAccount, Party, Product } from '@/lib/types'
 
 type Props = {
@@ -14,12 +15,13 @@ type Props = {
 type LineItem = {
   key: string
   product_id: string
-  quantity: string
+  ctn_qty: string
+  loose_qty: string
   unit_price: string
 }
 
 function newLine(): LineItem {
-  return { key: crypto.randomUUID(), product_id: '', quantity: '1', unit_price: '' }
+  return { key: crypto.randomUUID(), product_id: '', ctn_qty: '0', loose_qty: '1', unit_price: '' }
 }
 
 const INPUT = 'w-full rounded border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900'
@@ -41,7 +43,11 @@ export default function NewSaleClient({ customers, products, bankAccounts }: Pro
         if (item.key !== key) return item
         if (field === 'product_id') {
           const product = products.find((p) => p.id === value)
-          return { ...item, product_id: value, unit_price: product ? String(product.default_sale_price) : '' }
+          return {
+            ...item,
+            product_id: value,
+            unit_price: product ? String(product.default_sale_price) : '',
+          }
         }
         return { ...item, [field]: value }
       })
@@ -62,8 +68,16 @@ export default function NewSaleClient({ customers, products, bankAccounts }: Pro
   }
 
   // ── Computed totals ────────────────────────────────────────────────
+  function itemQuantity(item: LineItem) {
+    const product = productFor(item.product_id)
+    const packsPerCtn = product ? Number(product.packs_per_ctn ?? 1) : 1
+    const ctnQty = parseFloat(item.ctn_qty) || 0
+    const looseQty = parseFloat(item.loose_qty) || 0
+    return ctnQty * packsPerCtn + looseQty
+  }
+
   function lineTotal(item: LineItem) {
-    const q = parseFloat(item.quantity) || 0
+    const q = itemQuantity(item)
     const p = parseFloat(item.unit_price) || 0
     return q * p
   }
@@ -84,11 +98,13 @@ export default function NewSaleClient({ customers, products, bankAccounts }: Pro
     if (items.length === 0) { setFormError('Add at least one product line.'); return false }
 
     for (const item of items) {
-      if (!item.product_id)                            { setFormError('Select a product for every line.'); return false }
-      const q = parseFloat(item.quantity)
+      if (!item.product_id)                               { setFormError('Select a product for every line.'); return false }
+      const q = itemQuantity(item)
       const p = parseFloat(item.unit_price)
-      if (isNaN(q) || q <= 0)                          { setFormError('Quantity must be greater than 0.'); return false }
-      if (item.unit_price === '' || isNaN(p) || p < 0) { setFormError('Unit price must be 0 or greater.'); return false }
+      if (isNaN(q) || q <= 0)                             { setFormError('Total quantity must be greater than 0.'); return false }
+      if (isNaN(parseFloat(item.ctn_qty)) || parseFloat(item.ctn_qty) < 0) { setFormError('Carton quantity cannot be negative.'); return false }
+      if (isNaN(parseFloat(item.loose_qty)) || parseFloat(item.loose_qty) < 0) { setFormError('Loose quantity cannot be negative.'); return false }
+      if (item.unit_price === '' || isNaN(p) || p < 0)    { setFormError('Unit price must be 0 or greater.'); return false }
     }
 
     const amount_received = parseFloat(amount_received_raw) || 0
@@ -104,7 +120,7 @@ export default function NewSaleClient({ customers, products, bankAccounts }: Pro
       const overStock = items
         .map((item) => {
           const prod = productFor(item.product_id)
-          const qty  = parseFloat(item.quantity) || 0
+          const qty  = itemQuantity(item)
           if (!prod || qty <= Number(prod.current_stock)) return null
           return { name: prod.name, stock: Number(prod.current_stock), selling: qty }
         })
@@ -130,7 +146,9 @@ export default function NewSaleClient({ customers, products, bankAccounts }: Pro
         bank_account_id,
         items: items.map((i) => ({
           product_id: i.product_id,
-          quantity:   parseFloat(i.quantity),
+          quantity:   itemQuantity(i),
+          ctn_qty:    parseFloat(i.ctn_qty) || 0,
+          loose_qty:  parseFloat(i.loose_qty) || 0,
           unit_price: parseFloat(i.unit_price),
         })),
       })
@@ -157,13 +175,13 @@ export default function NewSaleClient({ customers, products, bankAccounts }: Pro
 
   return (
     <>
-      <form onSubmit={handleSubmit} className="max-w-3xl space-y-6">
+      <form onSubmit={handleSubmit} className="w-full max-w-none space-y-6">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-semibold text-gray-900">New Sale</h1>
         </div>
 
         {/* ── Header ── */}
-        <section className="rounded-lg border border-gray-200 bg-white p-5 space-y-4">
+        <section className="rounded-lg border border-gray-200 bg-white p-5 space-y-4 w-full">
           <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">Sale Details</h2>
 
           <div className="grid grid-cols-2 gap-4">
@@ -198,46 +216,52 @@ export default function NewSaleClient({ customers, products, bankAccounts }: Pro
         </section>
 
         {/* ── Line items ── */}
-        <section className="rounded-lg border border-gray-200 bg-white p-5 space-y-3">
+        <section className="rounded-lg border border-gray-200 bg-white p-5 space-y-3 w-full">
           <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">Products</h2>
 
-          <div className="grid grid-cols-[1fr_90px_110px_110px_100px_32px] gap-2 text-xs font-medium text-gray-500 px-1">
+          <div className="grid grid-cols-[minmax(240px,1.8fr)_90px_90px_90px_110px_100px_32px] gap-2 text-xs font-medium text-gray-500 px-1">
             <span>Product</span>
-            <span>Qty</span>
-            <span>Unit Price</span>
+            <span>CTN Qty</span>
+            <span>Loose Qty</span>
+            <span>Price</span>
             <span className="text-gray-400">In Stock</span>
             <span className="text-right">Line Total</span>
             <span />
           </div>
 
           {items.map((item) => {
-            const prod     = productFor(item.product_id)
-            const qty      = parseFloat(item.quantity) || 0
-            const stock    = prod ? Number(prod.current_stock) : null
+            const prod      = productFor(item.product_id)
+            const qty       = itemQuantity(item)
+            const stock     = prod ? Number(prod.current_stock) : null
             const overStock = stock !== null && qty > stock
 
             return (
               <div key={item.key} className="space-y-1">
-                <div className="grid grid-cols-[1fr_90px_110px_110px_100px_32px] gap-2 items-center">
-                  <select
+                <div className="grid grid-cols-[minmax(240px,1.8fr)_90px_90px_90px_110px_100px_32px] gap-2 items-center">
+                  <ProductSearchSelect
+                    products={products.filter((p) => p.is_active)}
                     value={item.product_id}
-                    onChange={(e) => updateItem(item.key, 'product_id', e.target.value)}
-                    className={INPUT}
-                  >
-                    <option value="" disabled>Select product…</option>
-                    {products.map((p) => (
-                      <option key={p.id} value={p.id}>{p.name} ({p.unit})</option>
-                    ))}
-                  </select>
+                    onChange={(id) => updateItem(item.key, 'product_id', id)}
+                  />
 
                   <input
                     type="number"
-                    min="0.01"
+                    min="0"
                     step="0.01"
-                    value={item.quantity}
-                    onChange={(e) => updateItem(item.key, 'quantity', e.target.value)}
+                    value={item.ctn_qty}
+                    onChange={(e) => updateItem(item.key, 'ctn_qty', e.target.value)}
                     className={`${INPUT} ${overStock ? 'border-amber-400 bg-amber-50' : ''}`}
-                    placeholder="Qty"
+                    placeholder="CTN"
+                  />
+
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={item.loose_qty}
+                    onChange={(e) => updateItem(item.key, 'loose_qty', e.target.value)}
+                    className={`${INPUT} ${overStock ? 'border-amber-400 bg-amber-50' : ''}`}
+                    placeholder="Loose"
                   />
 
                   <input
@@ -296,7 +320,7 @@ export default function NewSaleClient({ customers, products, bankAccounts }: Pro
         </section>
 
         {/* ── Payment ── */}
-        <section className="rounded-lg border border-gray-200 bg-white p-5 space-y-4">
+        <section className="rounded-lg border border-gray-200 bg-white p-5 space-y-4 w-full">
           <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">Payment</h2>
 
           <div>
