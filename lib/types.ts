@@ -36,6 +36,13 @@ export type ProductCategory = {
   created_at: string
 }
 
+export type ProductPhase = {
+  id: string
+  name: string
+  is_active: boolean
+  created_at: string
+}
+
 export type BankAccount = {
   id: string
   bank_name: string
@@ -157,6 +164,7 @@ export type Product = {
   id: string
   name: string
   category_id: string | null
+  phase_id: string | null
   batch_number: string | null
   brand_name: string | null
   generic_name: string | null

@@ -3,11 +3,13 @@
 import { useState, useTransition } from 'react'
 import SlideOver from '@/components/SlideOver'
 import ConfirmDialog from '@/components/ConfirmDialog'
+import DeleteConfirmDialog from '@/components/DeleteConfirmDialog'
 import {
   createBankAccount,
   updateBankAccount,
   deactivateBankAccount,
   reactivateBankAccount,
+  deleteBankAccount,
 } from '@/app/actions/bank-accounts'
 import type { BankAccount } from '@/lib/types'
 
@@ -17,6 +19,8 @@ export default function BankAccountsClient({ accounts }: Props) {
   const [panelOpen, setPanelOpen]   = useState(false)
   const [editing, setEditing]       = useState<BankAccount | null>(null)
   const [confirmId, setConfirmId]   = useState<string | null>(null)
+  const [deleteId, setDeleteId]     = useState<string | null>(null)
+  const [deletePending, setDeletePending] = useState(false)
   const [formError, setFormError]   = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
@@ -48,11 +52,20 @@ export default function BankAccountsClient({ accounts }: Props) {
     if (res.error) setActionError(res.error)
   }
 
+  async function handleDelete(id: string) {
+    setDeletePending(true)
+    const res = await deleteBankAccount(id)
+    setDeletePending(false)
+    setDeleteId(null)
+    if (res.error) setActionError(res.error)
+  }
+
   const totalActive = accounts
     .filter((a) => a.is_active)
     .reduce((s, a) => s + Number(a.current_balance), 0)
 
   const confirmAccount = accounts.find((a) => a.id === confirmId)
+  const accountToDelete = accounts.find((a) => a.id === deleteId)
 
   return (
     <>
@@ -114,6 +127,7 @@ export default function BankAccountsClient({ accounts }: Props) {
                   {a.is_active
                     ? <button onClick={() => setConfirmId(a.id)} className="text-sm text-red-500 hover:underline">Deactivate</button>
                     : <button onClick={() => handleReactivate(a.id)} className="text-sm text-gray-500 hover:underline">Reactivate</button>}
+                  <button onClick={() => setDeleteId(a.id)} className="text-sm text-red-700 hover:underline">Delete</button>
                 </td>
               </tr>
             ))}
@@ -183,6 +197,16 @@ export default function BankAccountsClient({ accounts }: Props) {
         confirmLabel="Deactivate"
         onConfirm={() => confirmId && handleDeactivate(confirmId)}
         onCancel={() => setConfirmId(null)}
+      />
+
+      <DeleteConfirmDialog
+        open={!!deleteId}
+        title="Delete bank account permanently?"
+        message={`This permanently deletes "${accountToDelete?.bank_name} — ${accountToDelete?.account_title}" and any standalone payments recorded against it. Sales/purchases that used it are kept, just without a bank reference. This cannot be undone.`}
+        confirmWord={accountToDelete?.account_title ?? ''}
+        onConfirm={() => deleteId && handleDelete(deleteId)}
+        onCancel={() => setDeleteId(null)}
+        pending={deletePending}
       />
     </>
   )

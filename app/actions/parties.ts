@@ -99,3 +99,17 @@ export async function reactivateParty(id: string): Promise<{ error?: string }> {
   revalidatePath('/parties')
   return {}
 }
+
+export async function deleteParty(id: string): Promise<{ error?: string }> {
+  const supabase = await createClient()
+  const { error } = await supabase.rpc('delete_party', { p_party_id: id })
+  if (error) return { error: error.message }
+  revalidatePath('/parties')
+  revalidatePath('/ledger')
+  revalidatePath('/sales')
+  revalidatePath('/purchases')
+  revalidatePath('/products')
+  revalidatePath('/cash-bank')
+  revalidatePath('/dashboard')
+  return {}
+}

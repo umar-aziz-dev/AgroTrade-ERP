@@ -11,18 +11,19 @@ import {
   deactivateProduct,
   reactivateProduct,
 } from '@/app/actions/products'
-import type { Company, Party, Product, ProductCategory, SourceType } from '@/lib/types'
+import type { Company, Party, Product, ProductCategory, ProductPhase, SourceType } from '@/lib/types'
 
 type Props = {
-  products: (Product & { category_name: string | null; company_name: string | null; dealer_name: string | null })[]
+  products: (Product & { category_name: string | null; phase_name: string | null; company_name: string | null; dealer_name: string | null })[]
   companies: Company[]
   dealers: Party[]
   categories: ProductCategory[]
+  phases: ProductPhase[]
 }
 
 const UNITS = ['Bag', 'Litre', 'Kg', 'Bottle', 'Drum', 'Piece', 'Box']
 
-export default function ProductsClient({ products, companies, dealers, categories }: Props) {
+export default function ProductsClient({ products, companies, dealers, categories, phases }: Props) {
   const [panelOpen, setPanelOpen] = useState(false)
   const [editing, setEditing] = useState<Product | null>(null)
   const [sourceType, setSourceType] = useState<SourceType>('company')
@@ -390,6 +391,30 @@ export default function ProductsClient({ products, companies, dealers, categorie
                 name="generic_name"
                 defaultValue={editing?.generic_name ?? ''}
                 placeholder="Generic / formula"
+                className="w-full rounded border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Phase</label>
+              <select
+                name="phase_id"
+                defaultValue={editing?.phase_id ?? ''}
+                className="w-full rounded border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900"
+              >
+                <option value="">Select phase…</option>
+                {phases.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Or New Phase</label>
+              <input
+                name="new_phase"
+                placeholder="e.g. Vegetative"
                 className="w-full rounded border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900"
               />
             </div>

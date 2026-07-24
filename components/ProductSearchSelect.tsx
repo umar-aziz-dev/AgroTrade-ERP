@@ -22,6 +22,10 @@ export default function ProductSearchSelect({
   const containerRef = useRef<HTMLDivElement>(null)
 
   const selected  = products.find((p) => p.id === value) ?? null
+
+  function packLabel(p: Product) {
+    return [p.pack_size, p.pack_unit].filter(Boolean).join(' ')
+  }
   const [query,   setQuery]  = useState('')
   const [open,    setOpen]   = useState(false)
   const [focused, setFocused] = useState(-1)
@@ -34,6 +38,7 @@ export default function ProductSearchSelect({
           p.generic_name,
           p.batch_number,
           p.pack_size,
+          p.pack_unit,
         ].filter(Boolean).join(' ').toLowerCase().includes(query.toLowerCase())
       )
     : products
@@ -76,7 +81,7 @@ export default function ProductSearchSelect({
     }
   }
 
-  const displayValue = open ? query : (selected ? `${selected.name}${selected.pack_size ? ` · ${selected.pack_size}` : ''}` : '')
+  const displayValue = open ? query : (selected ? `${selected.name}${packLabel(selected) ? ` · ${packLabel(selected)}` : ''}` : '')
 
   return (
     <div ref={containerRef} className={`relative ${className}`}>
@@ -84,7 +89,7 @@ export default function ProductSearchSelect({
         id={inputId}
         type="text"
         autoComplete="off"
-        placeholder={selected ? `${selected.name}${selected.pack_size ? ` · ${selected.pack_size}` : ''}` : placeholder}
+        placeholder={selected ? `${selected.name}${packLabel(selected) ? ` · ${packLabel(selected)}` : ''}` : placeholder}
         value={displayValue}
         onFocus={() => { setOpen(true); setQuery('') }}
         onChange={(e) => { setQuery(e.target.value); setFocused(-1) }}
@@ -112,7 +117,10 @@ export default function ProductSearchSelect({
                   hover:bg-gray-50`}
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate">{p.name}</span>
+                  <span className="block truncate">
+                    {p.name}
+                    {packLabel(p) && <span className="text-gray-500"> · {packLabel(p)}</span>}
+                  </span>
                   {(p.brand_name || p.generic_name || p.batch_number) && (
                     <span className="block truncate text-xs text-gray-400">
                       {[p.brand_name, p.generic_name, p.batch_number ? `Batch ${p.batch_number}` : null].filter(Boolean).join(' · ')}
@@ -120,7 +128,7 @@ export default function ProductSearchSelect({
                   )}
                 </span>
                 <span className="text-xs text-gray-400 shrink-0">
-                  {p.pack_size ?? p.unit} · CTN {Number(p.packs_per_ctn ?? 1).toLocaleString()} · stock {Number(p.current_stock).toLocaleString()}
+                  CTN {Number(p.packs_per_ctn ?? 1).toLocaleString()} · stock {Number(p.current_stock).toLocaleString()}
                 </span>
               </li>
             ))

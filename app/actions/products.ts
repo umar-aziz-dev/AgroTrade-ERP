@@ -24,6 +24,25 @@ async function resolveCategoryId(
   return { id: categoryId || null }
 }
 
+async function resolvePhaseId(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  phaseId: string | null,
+  newPhaseName: string,
+): Promise<{ id: string | null; error?: string }> {
+  if (newPhaseName) {
+    const { data, error } = await supabase
+      .from('product_phases')
+      .upsert({ name: newPhaseName }, { onConflict: 'name' })
+      .select('id')
+      .single()
+
+    if (error) return { id: null, error: error.message }
+    return { id: data.id as string }
+  }
+
+  return { id: phaseId || null }
+}
+
 export async function createProduct(
   _prev: ProductFormState,
   formData: FormData
@@ -31,6 +50,8 @@ export async function createProduct(
   const name = (formData.get('name') as string).trim()
   const category_id_raw = (formData.get('category_id') as string | null) ?? ''
   const new_category = ((formData.get('new_category') as string | null) ?? '').trim()
+  const phase_id_raw = (formData.get('phase_id') as string | null) ?? ''
+  const new_phase = ((formData.get('new_phase') as string | null) ?? '').trim()
   const batch_number = ((formData.get('batch_number') as string | null) ?? '').trim() || null
   const brand_name = ((formData.get('brand_name') as string | null) ?? '').trim() || null
   const generic_name = ((formData.get('generic_name') as string | null) ?? '').trim() || null
@@ -66,11 +87,14 @@ export async function createProduct(
   const supabase = await createClient()
   const category = await resolveCategoryId(supabase, category_id_raw || null, new_category)
   if (category.error) return { error: category.error }
+  const phase = await resolvePhaseId(supabase, phase_id_raw || null, new_phase)
+  if (phase.error) return { error: phase.error }
   const opening_stock = (opening_ctn_qty * packs_per_ctn) + opening_loose_qty
 
   const { error } = await supabase.from('products').insert({
     name,
     category_id: category.id,
+    phase_id: phase.id,
     batch_number,
     brand_name,
     generic_name,
@@ -99,6 +123,8 @@ export async function updateProduct(
   const name = (formData.get('name') as string).trim()
   const category_id_raw = (formData.get('category_id') as string | null) ?? ''
   const new_category = ((formData.get('new_category') as string | null) ?? '').trim()
+  const phase_id_raw = (formData.get('phase_id') as string | null) ?? ''
+  const new_phase = ((formData.get('new_phase') as string | null) ?? '').trim()
   const batch_number = ((formData.get('batch_number') as string | null) ?? '').trim() || null
   const brand_name = ((formData.get('brand_name') as string | null) ?? '').trim() || null
   const generic_name = ((formData.get('generic_name') as string | null) ?? '').trim() || null
@@ -129,12 +155,15 @@ export async function updateProduct(
   const supabase = await createClient()
   const category = await resolveCategoryId(supabase, category_id_raw || null, new_category)
   if (category.error) return { error: category.error }
+  const phase = await resolvePhaseId(supabase, phase_id_raw || null, new_phase)
+  if (phase.error) return { error: phase.error }
 
   const { error } = await supabase
     .from('products')
     .update({
       name,
       category_id: category.id,
+      phase_id: phase.id,
       batch_number,
       brand_name,
       generic_name,

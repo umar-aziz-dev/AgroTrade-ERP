@@ -76,3 +76,15 @@ export async function reactivateBankAccount(id: string): Promise<{ error?: strin
   revalidatePath('/cash-bank')
   return {}
 }
+
+export async function deleteBankAccount(id: string): Promise<{ error?: string }> {
+  const supabase = await createClient()
+  const { error } = await supabase.rpc('delete_bank_account', { p_bank_account_id: id })
+  if (error) return { error: error.message }
+  revalidatePath('/bank-accounts')
+  revalidatePath('/cash-bank')
+  revalidatePath('/sales')
+  revalidatePath('/purchases')
+  revalidatePath('/dashboard')
+  return {}
+}

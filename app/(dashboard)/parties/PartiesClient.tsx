@@ -4,11 +4,13 @@ import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import SlideOver from '@/components/SlideOver'
 import ConfirmDialog from '@/components/ConfirmDialog'
+import DeleteConfirmDialog from '@/components/DeleteConfirmDialog'
 import {
   createParty,
   updateParty,
   deactivateParty,
   reactivateParty,
+  deleteParty,
 } from '@/app/actions/parties'
 import type { Company, Party, PartyType } from '@/lib/types'
 
@@ -37,6 +39,8 @@ export default function PartiesClient({ parties, companies, balances }: Props) {
   const [editing, setEditing] = useState<PartyWithCompany | null>(null)
   const [partyType, setPartyType] = useState<PartyType>('supplier')
   const [confirmId, setConfirmId] = useState<string | null>(null)
+  const [deleteId, setDeleteId] = useState<string | null>(null)
+  const [deletePending, setDeletePending] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
@@ -85,7 +89,16 @@ export default function PartiesClient({ parties, companies, balances }: Props) {
     if (res.error) setActionError(res.error)
   }
 
+  async function handleDelete(id: string) {
+    setDeletePending(true)
+    const res = await deleteParty(id)
+    setDeletePending(false)
+    setDeleteId(null)
+    if (res.error) setActionError(res.error)
+  }
+
   const confirmParty = parties.find((p) => p.id === confirmId)
+  const partyToDelete = parties.find((p) => p.id === deleteId)
 
   const filtered = parties.filter((p) => {
     if (filterStatus === 'active'   && !p.is_active) return false
@@ -197,6 +210,7 @@ export default function PartiesClient({ parties, companies, balances }: Props) {
                     {p.is_active
                       ? <button onClick={() => setConfirmId(p.id)} className="text-sm text-red-500 hover:underline">Deactivate</button>
                       : <button onClick={() => handleReactivate(p.id)} className="text-sm text-gray-500 hover:underline">Reactivate</button>}
+                    <button onClick={() => setDeleteId(p.id)} className="text-sm text-red-700 hover:underline">Delete</button>
                   </td>
                 </tr>
               )
@@ -285,6 +299,16 @@ export default function PartiesClient({ parties, companies, balances }: Props) {
         confirmLabel="Deactivate"
         onConfirm={() => confirmId && handleDeactivate(confirmId)}
         onCancel={() => setConfirmId(null)}
+      />
+
+      <DeleteConfirmDialog
+        open={!!deleteId}
+        title="Delete party permanently?"
+        message={`This permanently deletes "${partyToDelete?.name}" and every sale, purchase, return, payment, and ledger entry tied to them. Stock and bank balances are adjusted to remove their effect. This cannot be undone.`}
+        confirmWord={partyToDelete?.name ?? ''}
+        onConfirm={() => deleteId && handleDelete(deleteId)}
+        onCancel={() => setDeleteId(null)}
+        pending={deletePending}
       />
     </>
   )
